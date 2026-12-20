@@ -1,9 +1,11 @@
 (() => {
   "use strict";
 
-  const CACHE_VER = "20261220p";
+  const CACHE_VER = "20261220q";
   const PAGE_SIZE = 40;
   const MAX_MABAR_PLAYERS = 16;
+  const MABAR_PING_INTERVAL_MS = 10000;
+  const MABAR_PONG_TIMEOUT_MS = 30000;
   const STORAGE_FAV = "kadra_favorites_v2";
   const STORAGE_HIST = "kadra_history_v2";
   const STORAGE_LITE = "kadra_lite_v2";
@@ -35,11 +37,15 @@
       const next = text.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (match, entity) => {
         if (entity.startsWith("#x") || entity.startsWith("#X")) {
           const code = Number.parseInt(entity.slice(2), 16);
-          return Number.isFinite(code) ? String.fromCodePoint(code) : match;
+          return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+            ? String.fromCodePoint(code)
+            : match;
         }
         if (entity.startsWith("#")) {
           const code = Number.parseInt(entity.slice(1), 10);
-          return Number.isFinite(code) ? String.fromCodePoint(code) : match;
+          return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+            ? String.fromCodePoint(code)
+            : match;
         }
         const key = entity.toLowerCase();
         return Object.prototype.hasOwnProperty.call(KADRA_NAMED_ENTITIES, key)
@@ -278,6 +284,7 @@
   const state = {
     allGames: [],
     filtered: [],
+    catCounts: null,
     visibleCount: PAGE_SIZE,
     category: "all",
     query: "",
@@ -309,6 +316,8 @@
     noticeTone: "info",
     sessionToken: 0,
     connectTimer: null,
+    heartbeatTimer: null,
+    lastPongAt: 0,
     nickTimer: null
   };
 
@@ -316,6 +325,9 @@
   let lastAnimatedCount = 0;
   let suppressNextCardClick = false;
   let peerJsLoadPromise = null;
+  let lenisTickerFn = null;
+  let lenisRafId = null;
+  let searchDebounceTimer = null;
 
   /* =========================================================
      UPGRADE BACKGROUND, LIQUID GLASS & RESPONSIVE (HP/WINDOWS)
@@ -588,6 +600,11 @@
         -webkit-backdrop-filter: blur(10px);
         transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
       }
+      body.lite .cat-chip {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: rgba(20, 25, 34, 0.94) !important;
+      }
       .cat-chip.active {
         box-shadow: 0 0 22px rgba(200, 255, 46, 0.22);
       }
@@ -609,6 +626,11 @@
         backdrop-filter: blur(10px);
         -webkit-backdrop-filter: blur(10px);
         transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+      }
+      body.lite #btnHeroMabar {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: rgba(200, 255, 46, 0.14) !important;
       }
       #btnHeroMabar:hover {
         background: rgba(200, 255, 46, 0.16) !important;
@@ -1200,9 +1222,46 @@
     }
   }
 
+  function clearHeartbeatTimer() {
+    if (mabarNet.heartbeatTimer) {
+      clearInterval(mabarNet.heartbeatTimer);
+      mabarNet.heartbeatTimer = null;
+    }
+  }
+
+  function startGuestHeartbeat(conn, myToken) {
+    clearHeartbeatTimer();
+    mabarNet.lastPongAt = Date.now();
+    mabarNet.heartbeatTimer = setInterval(() => {
+      if (
+        mabarNet.sessionToken !== myToken ||
+        mabarNet.role !== "guest" ||
+        mabarNet.hostConn !== conn ||
+        !conn
+      ) {
+        clearHeartbeatTimer();
+        return;
+      }
+      if (Date.now() - mabarNet.lastPongAt > MABAR_PONG_TIMEOUT_MS) {
+        destroyMabarSession(true, false);
+        mabarNet.status = "error";
+        setMabarNotice("Koneksi ke host terputus (tidak merespons).", "err");
+        syncMabarHubUI();
+        return;
+      }
+      if (conn.open) {
+        try {
+          conn.send({ type: "ping", ts: Date.now() });
+        } catch {}
+      }
+    }, MABAR_PING_INTERVAL_MS);
+  }
+
   function destroyMabarSession(silent = false, notifyRemote = false) {
     mabarNet.sessionToken += 1;
     clearConnectTimer();
+    clearHeartbeatTimer();
+    mabarNet.lastPongAt = 0;
 
     if (notifyRemote) {
       if (mabarNet.role === "host" && mabarNet.connections.size) {
@@ -1357,7 +1416,7 @@
       handleHostPeerDisconnect(conn.peer);
     } else if (msg.type === "ping") {
       try {
-        conn.send({ type: "pong" });
+        conn.send({ type: "pong", ts: Number(msg.ts || 0) });
       } catch {}
     }
   }
@@ -1573,6 +1632,9 @@
 
       conn.on("data", (msg) => {
         if (mabarNet.sessionToken !== myToken || !msg || typeof msg !== "object") return;
+        mabarNet.lastPongAt = Date.now();
+        if (msg.type === "pong") return;
+
         if (msg.type === "room-state" || msg.type === "game-start") {
           const safeRoom = sanitizeRoomPayload(msg.room);
           if (!safeRoom) return;
@@ -1580,6 +1642,7 @@
           mabarNet.status = "online";
           mabarNet.room = safeRoom;
           mabarNet.roomCode = safeRoom.code;
+          if (!mabarNet.heartbeatTimer) startGuestHeartbeat(conn, myToken);
           syncUrlRoom(safeRoom.code, safeRoom.gameId);
           if (msg.event) setMabarNotice(msg.event, "ok");
           else if (!mabarNet.notice.includes("bergabung")) setMabarNotice(`Berhasil masuk room ${safeRoom.code}.`, "ok");
@@ -1730,6 +1793,11 @@
           backdrop-filter: blur(22px) saturate(140%) !important;
           -webkit-backdrop-filter: blur(22px) saturate(140%) !important;
           box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65) !important;
+        }
+        body.lite #mabarModal .kdr-mabar-modal-card {
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+          background: rgba(12, 16, 23, 0.96) !important;
         }
         #mabarModal .kdr-legacy-hidden {
           display: none !important;
@@ -2178,6 +2246,7 @@
 
   function populateMabarGameSelects(forcedGameId = "") {
     const games = getMabarGames();
+    const sig = games.map((g) => `${g.id}\u0000${g.title}`).join("\u0001");
     const html = games
       .map((g) => `<option value="${escapeAttr(g.id)}">${escapeHtml(g.title)}</option>`)
       .join("");
@@ -2185,13 +2254,26 @@
     ["mabarInitGameSelect", "mabarGameSelect"].forEach((id) => {
       const sel = document.getElementById(id);
       if (!sel) return;
+      const isFocused = document.activeElement === sel;
       const prev = sel.value;
-      sel.innerHTML = html;
-      const target = id === "mabarGameSelect" ? (forcedGameId || mabarNet.room?.gameId || prev) : (prev || forcedGameId);
-      if (target && games.some((g) => g.id === target)) {
-        sel.value = target;
-      } else if (games[0]) {
-        sel.value = games[0].id;
+
+      if (sel.dataset.optionsSig !== sig && (!isFocused || !sel.options.length)) {
+        sel.innerHTML = html;
+        sel.dataset.optionsSig = sig;
+      }
+
+      if (isFocused) return;
+
+      const target =
+        id === "mabarGameSelect"
+          ? forcedGameId || mabarNet.room?.gameId || prev
+          : prev || forcedGameId;
+      const desired =
+        target && games.some((g) => g.id === target)
+          ? target
+          : games[0]?.id || "";
+      if (desired && sel.value !== desired) {
+        sel.value = desired;
       }
     });
   }
@@ -2302,12 +2384,12 @@
                 : "Di lobi";
           return `
             <div class="kdr-member-item">
-              <div class="kdr-member-avatar" style="background:${getAvatarColor(m.clientId || m.nick)}">${escapeHtml(getAvatarInitial(m.nick))}</div>
+              <div class="kdr-member-avatar" style="background:${escapeAttr(getAvatarColor(m.clientId || m.nick))}">${escapeHtml(getAvatarInitial(m.nick))}</div>
               <div class="kdr-member-info">
                 <div class="kdr-member-name">${escapeHtml(m.nick)}${isMe ? " (Kamu)" : ""}</div>
                 <div class="kdr-member-sub">${escapeHtml(subLabel)}</div>
               </div>
-              <span class="kdr-member-badge ${badgeClass}">${badgeLabel}</span>
+              <span class="kdr-member-badge ${escapeAttr(badgeClass)}">${escapeHtml(badgeLabel)}</span>
             </div>
           `;
         })
@@ -2721,6 +2803,7 @@
       title,
       url,
       thumb: normThumb(rawThumb, title, meta),
+      hasCuratedThumb: Boolean(curatedThumb),
       category: cat,
       genres,
       tags: genres,
@@ -2738,6 +2821,27 @@
 
   function isLiteMode() {
     return document.body.classList.contains("lite") || state.reduceMotion;
+  }
+
+  function destroyLenis() {
+    if (lenisTickerFn && window.gsap && window.gsap.ticker) {
+      try {
+        window.gsap.ticker.remove(lenisTickerFn);
+      } catch {}
+    }
+    lenisTickerFn = null;
+
+    if (lenisRafId !== null) {
+      cancelAnimationFrame(lenisRafId);
+      lenisRafId = null;
+    }
+
+    if (state.lenis) {
+      try {
+        state.lenis.destroy();
+      } catch {}
+      state.lenis = null;
+    }
   }
 
   let scrollBound = false;
@@ -2767,6 +2871,7 @@
 
     if (hasLenis && !isLiteMode() && !state.lenis) {
       try {
+        destroyLenis();
         const lenis = new window.Lenis({
           lerp: 0.085,
           smoothWheel: true,
@@ -2776,16 +2881,18 @@
 
         if (hasGsap && hasScrollTrigger) {
           lenis.on("scroll", window.ScrollTrigger.update);
-          window.gsap.ticker.add((time) => {
+          lenisTickerFn = (time) => {
             lenis.raf(time * 1000);
-          });
+          };
+          window.gsap.ticker.add(lenisTickerFn);
           window.gsap.ticker.lagSmoothing(0);
         } else {
           const raf = (t) => {
+            if (state.lenis !== lenis) return;
             lenis.raf(t);
-            requestAnimationFrame(raf);
+            lenisRafId = requestAnimationFrame(raf);
           };
-          requestAnimationFrame(raf);
+          lenisRafId = requestAnimationFrame(raf);
         }
 
         lenis.on("scroll", (e) => {
@@ -2846,8 +2953,8 @@
     if (!groupA || !groupB) return;
 
     const markup = MARQUEE_ITEMS.map((item) =>
-      `<button type="button" class="marquee-item" data-marquee-cat="${item.slug}">
-        <span>${item.label}</span>
+      `<button type="button" class="marquee-item" data-marquee-cat="${escapeAttr(item.slug)}">
+        <span>${escapeHtml(item.label)}</span>
         <span class="marquee-sep" aria-hidden="true">✦</span>
       </button>`
     ).join("");
@@ -2966,6 +3073,7 @@
     state.spotlightIdx = (idx + list.length) % list.length;
     const item = list[state.spotlightIdx];
     const img = document.getElementById("spotImg");
+    const bottomEl = document.querySelector(".spotlight-bottom");
     const indexEl = document.getElementById("spotIndex");
     const metaEl = document.getElementById("spotMeta");
     const titleEl = document.getElementById("spotTitle");
@@ -2998,16 +3106,27 @@
       }
     };
 
-    if (animate && window.gsap && !isLiteMode()) {
-      window.gsap.to([img, ".spotlight-bottom"], {
+    const animTargets = [img, bottomEl].filter(Boolean);
+    if (animate && window.gsap && !isLiteMode() && animTargets.length) {
+      window.gsap.killTweensOf(animTargets);
+      window.gsap.to(animTargets, {
         opacity: 0.25,
         duration: 0.16,
         onComplete: () => {
           swap();
-          window.gsap.to([img, ".spotlight-bottom"], { opacity: 1, duration: 0.34, ease: "power2.out" });
+          window.gsap.to(animTargets, {
+            opacity: 1,
+            duration: 0.34,
+            ease: "power2.out",
+            clearProps: "opacity"
+          });
         }
       });
     } else {
+      if (window.gsap && animTargets.length) {
+        window.gsap.killTweensOf(animTargets);
+        window.gsap.set(animTargets, { clearProps: "opacity" });
+      }
       swap();
     }
   }
@@ -3063,9 +3182,15 @@
         order.push(k);
         return;
       }
-      if (isRemoteHttpUrl(g.thumb)) prev.thumb = g.thumb;
+      if (g.hasCuratedThumb) {
+        prev.thumb = g.thumb;
+        prev.hasCuratedThumb = true;
+      } else if (!prev.hasCuratedThumb && !isRemoteHttpUrl(prev.thumb) && isRemoteHttpUrl(g.thumb)) {
+        prev.thumb = g.thumb;
+      }
       if (g.url && !prev.url) prev.url = g.url;
       if (g.desc && !prev.desc) prev.desc = g.desc;
+      if (g.controlsHint && !prev.controlsHint) prev.controlsHint = g.controlsHint;
       if (g.popularity > prev.popularity) prev.popularity = g.popularity;
     };
 
@@ -3074,6 +3199,7 @@
     loaded.forEach((item) => upsertItem(item, false));
 
     state.allGames = order.map((k) => byTitle.get(k));
+    state.catCounts = computeCategoryCounts();
     const pool = getSpotlightPool();
     state.spotlightIdx = getDailySpotlightIndex(pool.length);
 
@@ -3196,12 +3322,12 @@
     const bar = document.getElementById("categoryBar");
     if (!bar) return;
     const prevScroll = bar.scrollLeft;
-    const counts = computeCategoryCounts();
+    const counts = state.catCounts || computeCategoryCounts();
     bar.innerHTML = CATEGORIES.map((c) => {
       const active = state.viewMode === "catalog" && state.category === c.slug;
       const n = counts[c.slug] || 0;
-      return `<button type="button" class="cat-chip${active ? " active" : ""}" data-cat="${c.slug}">
-        <span>${c.label}</span>
+      return `<button type="button" class="cat-chip${active ? " active" : ""}" data-cat="${escapeAttr(c.slug)}">
+        <span>${escapeHtml(c.label)}</span>
         <span class="cat-n">${n > 999 ? (n / 1000).toFixed(1) + "k" : n}</span>
       </button>`;
     }).join("");
@@ -3217,7 +3343,7 @@
       .map((slug) => {
         const c = CATEGORIES.find((x) => x.slug === slug);
         if (!c) return "";
-        return `<button type="button" class="f-chip" data-footer-cat="${c.slug}">${c.label}</button>`;
+        return `<button type="button" class="f-chip" data-footer-cat="${escapeAttr(c.slug)}">${escapeHtml(c.label)}</button>`;
       })
       .join("");
   }
@@ -3233,7 +3359,7 @@
     strip.innerHTML = feats
       .map(
         (g, idx) => `
-      <article class="feat-card" data-open-id="${g.id}">
+      <article class="feat-card" data-open-id="${escapeAttr(g.id)}">
         <div class="feat-top-row">
           <span class="feat-tag ${g.badgeClass === "openworld" ? "openworld" : ""}">${escapeHtml(g.badge || "HD ULTRA")}</span>
           <span class="feat-num">${String(idx + 1).padStart(2, "0")}</span>
@@ -3281,10 +3407,10 @@
       .map((g) => {
         const isFav = state.favorites.has(g.id);
         return `
-        <article class="card" data-open-id="${g.id}">
+        <article class="card" data-open-id="${escapeAttr(g.id)}">
           <div class="thumb-wrap">
-            ${g.badge ? `<span class="badge ${g.badgeClass}">${escapeHtml(g.badge)}</span>` : ""}
-            <button type="button" class="fav-btn${isFav ? " saved" : ""}" data-fav-id="${g.id}" aria-label="Simpan favorit">${isFav ? "♥" : "♡"}</button>
+            ${g.badge ? `<span class="badge ${escapeAttr(g.badgeClass)}">${escapeHtml(g.badge)}</span>` : ""}
+            <button type="button" class="fav-btn${isFav ? " saved" : ""}" data-fav-id="${escapeAttr(g.id)}" aria-label="Simpan favorit" aria-pressed="${isFav ? "true" : "false"}">${isFav ? "♥" : "♡"}</button>
             <img src="${escapeAttr(g.thumb)}" alt="${escapeAttr(g.title)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-title="${escapeAttr(g.title)}" data-fallback-meta="${escapeAttr(g.meta)}" data-fallback-variant="card" />
             <div class="play-hover"><span>▶ MAIN</span></div>
           </div>
@@ -3431,20 +3557,45 @@
     const wasFav = state.favorites.has(id);
     if (wasFav) state.favorites.delete(id);
     else state.favorites.add(id);
+    const isFav = !wasFav;
     saveJson(STORAGE_FAV, [...state.favorites]);
 
     if (state.activeGame && state.activeGame.id === id) {
       const modalFav = document.getElementById("btnModalFav");
-      if (modalFav) modalFav.textContent = state.favorites.has(id) ? "♥ Tersimpan" : "♡ Favorit";
+      if (modalFav) modalFav.textContent = isFav ? "♥ Tersimpan" : "♡ Favorit";
     }
+
+    updateFavBadge();
+
+    if (state.viewMode === "favorites") {
+      applyFilter(false, false);
+      return;
+    }
+
+    const escId =
+      window.CSS && typeof window.CSS.escape === "function"
+        ? window.CSS.escape(id)
+        : String(id).replace(/["\\]/g, "\\$&");
+    document.querySelectorAll(`[data-fav-id="${escId}"]`).forEach((el) => {
+      el.classList.toggle("saved", isFav);
+      el.textContent = isFav ? "♥" : "♡";
+      el.setAttribute("aria-pressed", isFav ? "true" : "false");
+    });
 
     if (btnEl && window.KadraMotion && window.KadraMotion.animate && !isLiteMode()) {
       window.KadraMotion.animate(btnEl, { scale: [1, 1.32, 1] }, { type: "spring", stiffness: 420, damping: 16 });
     }
-    applyFilter(false, false);
+  }
+
+  function clearSearchDebounce() {
+    if (searchDebounceTimer) {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = null;
+    }
   }
 
   function jumpToCategory(slug) {
+    clearSearchDebounce();
     state.viewMode = "catalog";
     state.category = slug;
     state.query = "";
@@ -3518,11 +3669,22 @@
       if (clearSearch) clearSearch.classList.toggle("hidden", !state.query);
       if (searchKbd) searchKbd.classList.toggle("hidden", Boolean(state.query));
       if (state.viewMode !== "catalog" && state.query) state.viewMode = "catalog";
-      applyFilter(true, false);
+      clearSearchDebounce();
+      searchDebounceTimer = setTimeout(() => {
+        searchDebounceTimer = null;
+        applyFilter(true, false);
+      }, 160);
+    });
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        clearSearchDebounce();
+        applyFilter(true, false);
+      }
     });
   }
   if (clearSearch) {
     clearSearch.addEventListener("click", () => {
+      clearSearchDebounce();
       if (searchInput) searchInput.value = "";
       state.query = "";
       clearSearch.classList.add("hidden");
@@ -3566,6 +3728,7 @@
 
   const goHome = (e) => {
     if (e) e.preventDefault();
+    clearSearchDebounce();
     state.category = "all";
     state.query = "";
     state.viewMode = "catalog";
@@ -3620,23 +3783,24 @@
     const fxLabel = document.getElementById("fxLabel");
     if (fxLabel) fxLabel.textContent = lite ? "Lite FX" : "FX On";
   };
-  if (localStorage.getItem(STORAGE_LITE) === "1") document.body.classList.add("lite");
+  try {
+    if (localStorage.getItem(STORAGE_LITE) === "1") document.body.classList.add("lite");
+  } catch {}
   syncFxBtn();
 
   bindClick("btnVisual", () => {
     document.body.classList.toggle("lite");
     const lite = document.body.classList.contains("lite");
-    localStorage.setItem(STORAGE_LITE, lite ? "1" : "0");
+    try {
+      localStorage.setItem(STORAGE_LITE, lite ? "1" : "0");
+    } catch {}
     syncFxBtn();
     if (lite) {
       if (state.marqueeTween) {
         state.marqueeTween.kill();
         state.marqueeTween = null;
       }
-      if (state.lenis) {
-        try { state.lenis.destroy(); } catch {}
-        state.lenis = null;
-      }
+      destroyLenis();
       document.body.classList.remove("css-marquee");
     } else {
       initScrollAndAnimations();
