@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KADRA. Arcade — Main Tanpa Install. Gas Langsung.</title>
+  <meta name="description" content="Portal game browser Dark Editorial Arcade dengan kurasi 4 game 3D HD Ultra, Open World ala GTA, dan ribuan game web siap main tanpa install." />
+
+  <!-- Fonts: Instrument Sans (Display), Space Grotesk (UI), JetBrains Mono (Meta) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./style.css?v=20261220d" />
+</head>
+<body>
+  <!-- Tactile Grain & Ambient Atmospheric Layers -->
+  <div class="grain-overlay" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-orb orb-a" aria-hidden="true"></div>
+  <div class="bg-orb orb-b" aria-hidden="true"></div>
+  <div class="bg-orb orb-c" aria-hidden="true"></div>
+
+  <!-- Floating Liquid-Glass Topbar -->
+  <header class="topbar" id="topbar">
+    <a class="logo magnetic" href="#" id="logoHome" aria-label="KADRA Arcade Beranda">
+      <span class="logo-mark">K</span>
+      <span class="logo-text">KADRA<span class="dot">.</span></span>
+      <span class="logo-tag">ARCADE</span>
+    </a>
+
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+      <input id="searchInput" type="search" placeholder="Cari judul, genre, atau open world..." autocomplete="off" />
+      <kbd class="search-kbd" id="searchKbd" aria-hidden="true">/</kbd>
+      <button id="clearSearch" class="clear-btn hidden" type="button" aria-label="Hapus pencarian">✕</button>
+    </div>
+
+    <nav class="top-actions" aria-label="Menu utama">
+      <div class="ctrl-switch" id="topCtrlSwitch" role="group" aria-label="Mode Kontrol Perangkat" title="Pilih kontrol PC (Keyboard/Mouse) atau HP (Tombol Sentuh)">
+        <button class="ctrl-opt" type="button" data-ctrl="auto">Auto</button>
+        <button class="ctrl-opt" type="button" data-ctrl="pc">PC</button>
+        <button class="ctrl-opt" type="button" data-ctrl="hp">HP</button>
+      </div>
+      <button class="nav-pill" type="button" id="btnVisual" title="Aktifkan/matikan efek visual berat">
+        <span class="pill-dot" id="fxDot"></span>
+        <span id="fxLabel">FX On</span>
+      </button>
+      <button class="nav-pill" type="button" id="btnMabar">+ Mabar</button>
+      <button class="nav-pill" type="button" id="btnHistory">Riwayat</button>
+      <button class="nav-pill" type="button" id="btnFavorites">
+        Favorit <span class="mini-count hidden" id="favCountBadge">0</span>
+      </button>
+      <button class="nav-pill volt magnetic" type="button" id="btnRandom">Acak Game</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- File Protocol Warning -->
+    <div class="container warn-container">
+      <div id="fileWarn" class="file-warn hidden" role="status">
+        <strong>Info Server Lokal:</strong> Kamu membuka halaman ini lewat <code>file://</code>. Supaya 4 game 3D HD Ultra &amp; <code>data/games.json</code> terbuka penuh, jalankan
+        <code>python -m http.server 8000</code> (atau <code>npx serve</code> / Live Server VS Code) lalu buka <code>http://localhost:8000</code>.
+      </div>
+    </div>
+
+    <!-- 01 / Asymmetric Editorial Hero + Interactive Spotlight Card -->
+    <section class="hero" id="heroSection">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-eyebrow reveal-hero">
+            <span class="live-dot"></span>
+            <span>DARK EDITORIAL ARCADE · HUB 2026</span>
+            <span class="eyebrow-sep">/</span>
+            <span class="eyebrow-idx">01</span>
+          </div>
+
+          <h1 class="hero-title reveal-hero">
+            <span>MAIN TANPA</span>
+            <span>INSTALL.</span>
+            <span class="accent-line">GAS LANGSUNG.</span>
+          </h1>
+
+          <p class="hero-sub reveal-hero">
+            Portal game browser gelap yang ringan, cepat, dan bebas ribet. Mainkan langsung 4 game 3D HD Ultra lokal, open world ala GTA V, hingga ribuan katalog arcade dalam satu klik.
+          </p>
+
+          <div class="hero-cta-row reveal-hero">
+            <button type="button" class="btn-primary magnetic" id="btnHeroPlay">
+              <span class="btn-play-tri">▶</span>
+              <span>Mainkan Spotlight</span>
+            </button>
+            <a href="#katalog" class="btn-ghost magnetic" id="btnHeroCatalog">
+              <span>Jelajahi Katalog</span>
+              <span class="arrow-down">↓</span>
+            </a>
+            <button type="button" class="btn-text magnetic" id="btnHeroMabar">
+              + Buat Ruang Mabar
+            </button>
+          </div>
+
+          <div class="hero-stats reveal-hero" aria-label="Statistik portal">
+            <div class="stat-item">
+              <strong id="heroTotalCount">16</strong>
+              <span>Judul Siap Main</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <strong>04</strong>
+              <span>Game 3D HD Ultra</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <strong>0 MB</strong>
+              <span>Wajib Install</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive 3D Tilt Spotlight Card -->
+        <div class="hero-spotlight-wrap reveal-hero">
+          <div class="spotlight-stage" id="spotlightStage">
+            <article class="spotlight-card" id="spotlightCard" tabindex="0" role="button" aria-label="Buka game spotlight">
+              <div class="spotlight-media">
+                <img id="spotImg" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Apex Horizon Ultra" />
+                <div class="spotlight-vignette"></div>
+                <div class="spotlight-glare" id="spotGlare"></div>
+              </div>
+
+              <div class="spotlight-top">
+                <span class="spot-chip">
+                  <span class="live-dot small"></span>
+                  SPOTLIGHT HARI INI
+                </span>
+                <span class="spot-index" id="spotIndex">01 / 04</span>
+              </div>
+
+              <div class="spotlight-bottom">
+                <span class="spot-meta" id="spotMeta">HD ULTRA · RACING 3D</span>
+                <h2 class="spot-title" id="spotTitle">Apex Horizon Ultra</h2>
+                <p class="spot-desc" id="spotDesc">6/6 mobil langsung terbuka · Dunia Terbuka &amp; Sirkuit 3 Lap</p>
+                <div class="spot-footer">
+                  <span class="spot-action">Main Sekarang ↗</span>
+                  <span class="spot-badge" id="spotBadge">HD ULTRA</span>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="spot-controls" aria-label="Pilih game spotlight">
+            <div class="spot-dots" id="spotDots"></div>
+            <div class="spot-arrows">
+              <button type="button" class="spot-arrow" id="spotPrev" aria-label="Spotlight sebelumnya">←</button>
+              <button type="button" class="spot-arrow" id="spotNext" aria-label="Spotlight berikutnya">→</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kinetic Velocity Marquee -->
+    <section class="marquee-band" aria-label="Genre unggulan">
+      <div class="marquee-track" id="marqueeTrack">
+        <div class="marquee-group" id="marqueeGroupA"></div>
+        <div class="marquee-group" aria-hidden="true" id="marqueeGroupB"></div>
+      </div>
+    </section>
+
+    <!-- 02 / Curated HD Ultra Originals Strip -->
+    <section class="container originals-section" id="featuredSection">
+      <div class="editorial-head">
+        <div>
+          <span class="section-eyebrow">02 / KOLEKSI ORIGINAL</span>
+          <h2 class="section-display">HD Ultra &amp; Open World</h2>
+        </div>
+        <p class="section-note">4 game 3D WebGL lokal tersimpan langsung di portal — grafik tajam, mobil &amp; senjata terbuka semua.</p>
+      </div>
+
+      <div id="featuredStrip" class="featured-strip"></div>
+    </section>
+
+    <!-- 03 / Dynamic Catalog Grid + Liquid-Glass Filter Pills -->
+    <section class="container catalog-section" id="katalog">
+      <div class="editorial-head catalog-head">
+        <div>
+          <span class="section-eyebrow" id="catalogEyebrow">03 / KATALOG LENGKAP</span>
+          <h2 id="sectionTitle" class="section-display">Semua Game</h2>
+          <p id="sectionSubtitle" class="section-sub">Kurasi HD Ultra, Open World &amp; ribuan game web gratis.</p>
+        </div>
+        <div class="head-right">
+          <span id="gameCount" class="count-badge">0 judul</span>
+          <div class="select-wrap">
+            <select id="sortSelect" class="sort-select" aria-label="Urutkan game">
+              <option value="featured">Terbaru / Populer</option>
+              <option value="ultra">HD Ultra Dulu</option>
+              <option value="az">Judul A–Z</option>
+              <option value="za">Judul Z–A</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="cat-shell">
+        <nav class="cat-bar" id="categoryBar" aria-label="Kategori game"></nav>
+      </div>
+
+      <section id="gameGrid" class="game-grid" aria-live="polite"></section>
+
+      <div id="emptyState" class="empty hidden">
+        <span class="empty-code">404 / KOSONG</span>
+        <h3>Tidak ada game yang cocok</h3>
+        <p>Coba kata kunci lain atau kembalikan filter ke <b>Semua Game</b>.</p>
+        <button class="nav-pill volt magnetic" type="button" id="btnResetFilter">Tampilkan Semua</button>
+      </div>
+
+      <div class="load-more-wrap">
+        <div id="progressMeta" class="progress-meta hidden"></div>
+        <div id="progressBarWrap" class="progress-bar-wrap hidden">
+          <div id="progressBarFill" class="progress-bar-fill"></div>
+        </div>
+        <button id="btnLoadMore" class="load-more magnetic hidden" type="button">Tampilkan Lebih Banyak</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Editorial Footer -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="logo" href="#" id="footerLogo">
+          <span class="logo-mark">K</span>
+          <span class="logo-text">KADRA<span class="dot">.</span></span>
+        </a>
+        <p class="footer-desc">
+          Dark Editorial Arcade — portal game browser ringan tanpa install dengan kurasi HD Ultra lokal dan sinkronisasi indeks <code>data/games.json</code>.
+        </p>
+      </div>
+
+      <div class="footer-links">
+        <h4>Kategori Cepat</h4>
+        <div class="footer-chips" id="footerCats"></div>
+      </div>
+
+      <div class="footer-meta">
+        <h4>Status Portal</h4>
+        <p class="footer-status"><span class="live-dot small"></span> <span id="footerCount">Siap dimainkan</span></p>
+        <p class="footer-tech">GSAP · ScrollTrigger · Lenis · Motion</p>
+        <button type="button" class="nav-pill magnetic back-top" id="btnBackTop">↑ Kembali ke Atas</button>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 KADRA. Arcade</span>
+      <span class="footer-hint">Tekan <kbd>/</kbd> untuk cari cepat · <kbd>Esc</kbd> untuk tutup modal</span>
+    </div>
+  </footer>
+
+  <!-- Theater Mode Play Modal -->
+  <div id="playModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" id="playBackdrop"></div>
+    <div class="modal-shell" id="modalShell">
+      <div class="modal-bar">
+        <div class="modal-info">
+          <span class="live-dot small"></span>
+          <strong id="modalTitle">Game</strong>
+          <span class="modal-meta-pill" id="modalMeta">—</span>
+        </div>
+        <div class="ctrl-switch modal-ctrl" id="modalCtrlSwitch" role="group" aria-label="Mode Kontrol Game">
+          <button class="ctrl-opt" type="button" data-ctrl="auto">Auto</button>
+          <button class="ctrl-opt" type="button" data-ctrl="pc">PC</button>
+          <button class="ctrl-opt" type="button" data-ctrl="hp">HP</button>
+        </div>
+        <div class="modal-btns">
+          <button class="m-btn" type="button" id="btnModalFav">♡ Favorit</button>
+          <button class="m-btn" type="button" id="btnModalReload">↻ Muat Ulang</button>
+          <button class="m-btn" type="button" id="btnModalTheater" title="Perluas bingkai theater">◱ Theater</button>
+          <button class="m-btn" type="button" id="btnModalFull">⛶ Fullscreen</button>
+          <a class="m-btn" id="btnModalTab" href="#" target="_blank" rel="noopener noreferrer">↗ Tab Baru</a>
+          <button class="m-btn close" type="button" id="btnModalClose">✕ Tutup</button>
+        </div>
+      </div>
+      <div class="frame-box" id="frameBox">
+        <iframe id="gameFrame" title="Game Player" src="about:blank"
+          allow="fullscreen; pointer-lock; autoplay; gamepad; accelerometer; gyroscope; clipboard-write"
+          allowfullscreen></iframe>
+              <div class="ext-ctrl-bar hidden" id="extCtrlBar">
+          <span id="extCtrlText">Mode HP aktif — Game eksternal ini memakai kontrol bawaannya.</span>
+          <a class="m-btn" id="extOpenTab" href="#" target="_blank" rel="noopener noreferrer">↗ Buka Full Tab</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mabar Room Modal -->
+  <div id="mabarModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mabarTitle">
+    <div class="modal-backdrop" id="mabarBackdrop"></div>
+    <div class="dialog-card">
+      <span class="section-eyebrow">RUANG MABAR</span>
+      <h3 id="mabarTitle">Buat Kode Room</h3>
+      <p>Bagikan kode singkat ini ke temanmu untuk janjian sesi main bareng, lalu langsung buka daftar game multiplayer.</p>
+      <div class="room-row">
+        <input id="roomCode" type="text" readonly aria-label="Kode room mabar" />
+        <button class="nav-pill volt" type="button" id="btnCopyRoom">Salin</button>
+      </div>
+      <div class="copy-toast hidden" id="copyToast">✓ Kode room tersalin ke clipboard</div>
+      <div class="dialog-actions">
+        <button class="nav-pill" type="button" id="btnFilterMabar">Lihat Game Mabar</button>
+        <button class="nav-pill" type="button" id="btnCloseMabar">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Core Animation Libraries: GSAP 3.15.1 + ScrollTrigger + Lenis -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.1/gsap.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.1/ScrollTrigger.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1/dist/lenis.min.js" defer></script>
+
+  <!-- Optional Motion Spring Bridge (graceful offline fallback built into app.js) -->
+  <script type="module">
+    try {
+      const mod = await import("https://cdn.jsdelivr.net/npm/motion@15.0.2/+esm");
+      window.KadraMotion = { animate: mod.animate, spring: mod.spring };
+      window.dispatchEvent(new CustomEvent("kadra:motion-ready"));
+    } catch {
+      window.KadraMotion = null;
+    }
+  </script>
+
+  <script src="./app.js?v=20261220d" defer></script>
+</body>
+</html>
