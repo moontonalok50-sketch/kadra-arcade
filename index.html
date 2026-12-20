@@ -14,15 +14,13 @@
   <link rel="stylesheet" href="./style.css?v=20261220q" />
 </head>
 <body>
-  <!-- Upgraded Ambient Atmosphere Stage -->
-  <div class="bg-stage" aria-hidden="true">
-    <div class="bg-orb orb-a"></div>
-    <div class="bg-orb orb-b"></div>
-    <div class="bg-orb orb-c"></div>
-    <div class="bg-beam"></div>
-    <div class="bg-grid"></div>
-    <div class="bg-vignette"></div>
-  </div>
+  <!-- Ambient Atmospheric Background Layers -->
+  <div class="bg-orb orb-a" aria-hidden="true"></div>
+  <div class="bg-orb orb-b" aria-hidden="true"></div>
+  <div class="bg-orb orb-c" aria-hidden="true"></div>
+  <div class="bg-beam" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-vignette" aria-hidden="true"></div>
   <div class="grain-overlay" aria-hidden="true"></div>
 
   <!-- Floating Liquid-Glass Topbar -->
@@ -38,7 +36,7 @@
         <circle cx="11" cy="11" r="7"></circle>
         <path d="m20 20-3.5-3.5"></path>
       </svg>
-      <input id="searchInput" type="search" placeholder="Cari game atau genre..." autocomplete="off" />
+      <input id="searchInput" type="search" placeholder="Cari judul atau genre..." autocomplete="off" />
       <kbd class="search-kbd" id="searchKbd" aria-hidden="true">/</kbd>
       <button id="clearSearch" class="clear-btn hidden" type="button" aria-label="Hapus pencarian">✕</button>
     </div>
@@ -264,7 +262,7 @@
   <!-- Theater Mode Play Modal -->
   <div id="playModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-backdrop" id="playBackdrop"></div>
-    <div class="modal-shell" id="modalShell" data-lenis-prevent>
+    <div class="modal-shell" id="modalShell">
       <div class="modal-bar">
         <div class="modal-info">
           <span class="live-dot small"></span>
@@ -285,43 +283,46 @@
           <button class="m-btn close" type="button" id="btnModalClose">✕ Tutup</button>
         </div>
       </div>
-
-      <div class="frame-box" id="frameBox">
-        <iframe id="gameFrame" title="Game Player" src="about:blank"
-          allow="fullscreen; pointer-lock; autoplay; gamepad; accelerometer; gyroscope; clipboard-write"
-          allowfullscreen></iframe>
-      </div>
-
-      <!-- Placed outside #frameBox so replaceChildren() never removes it -->
-      <div class="ext-ctrl-bar hidden" id="extCtrlBar">
-        <span id="extCtrlText">Mode HP aktif — Game eksternal ini memakai kontrol bawaannya.</span>
-        <a class="m-btn" id="extOpenTab" href="#" target="_blank" rel="noopener noreferrer">↗ Buka Full Tab</a>
+      <div class="frame-stage">
+        <div class="frame-box" id="frameBox">
+          <iframe id="gameFrame" title="Game Player" src="about:blank"
+            allow="fullscreen; pointer-lock; autoplay; gamepad; accelerometer; gyroscope; clipboard-write"
+            allowfullscreen></iframe>
+        </div>
+        <div class="ext-ctrl-bar hidden" id="extCtrlBar">
+          <span id="extCtrlText">Mode HP aktif — Game eksternal ini memakai kontrol bawaannya.</span>
+          <a class="m-btn" id="extOpenTab" href="#" target="_blank" rel="noopener noreferrer">↗ Buka Full Tab</a>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- Mabar Online Room Modal (WebRTC / PeerJS) -->
+  <!-- Mabar Room Modal -->
   <div id="mabarModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mabarTitle">
     <div class="modal-backdrop" id="mabarBackdrop"></div>
-    <div class="dialog-card mabar-dialog" data-lenis-prevent>
-      <div class="dialog-head">
+    <div class="dialog-card mabar-dialog">
+      <div class="mabar-head">
         <span class="section-eyebrow">RUANG MABAR</span>
         <h3 id="mabarTitle">Lobi Mabar Online</h3>
-        <p>Buat room baru sebagai Host atau gabung pakai kode dari teman, lalu mulai game bareng.</p>
+        <p>Buat room baru untuk jadi Host, atau masukkan kode room dari teman untuk janjian main bareng.</p>
       </div>
 
-      <div id="mabarHubPanel" class="mabar-hub">
+      <!-- Hidden legacy input kept for compatibility -->
+      <div class="room-row hidden" aria-hidden="true">
+        <input id="roomCode" type="text" readonly tabindex="-1" />
+        <button class="nav-pill volt" type="button" id="btnCopyRoom" tabindex="-1">Salin</button>
+      </div>
+
+      <div id="mabarHubPanel">
         <div class="kdr-mabar-statusbar">
           <div class="kdr-conn-wrap">
             <span id="mabarConnDot" class="kdr-conn-dot"></span>
-            <span id="mabarConnText">Belum di Room</span>
+            <span id="mabarConnText">Belum terhubung</span>
           </div>
           <span id="mabarRoleBadge" class="kdr-role-pill">LOBI</span>
         </div>
 
-        <div id="mabarNotice" class="kdr-mabar-notice">
-          Buat room baru untuk jadi Host, atau masukkan kode room dari teman.
-        </div>
+        <div id="mabarNotice" class="kdr-mabar-notice"></div>
 
         <label class="kdr-mabar-field">
           <span>Nickname Kamu</span>
@@ -370,7 +371,7 @@
               <span>Anggota Room</span>
               <span id="mabarMemberCount">0 / 16 Pemain</span>
             </div>
-            <div id="mabarMemberList" class="kdr-member-list" data-lenis-prevent></div>
+            <div id="mabarMemberList" class="kdr-member-list"></div>
           </div>
 
           <div class="kdr-mabar-actions">
