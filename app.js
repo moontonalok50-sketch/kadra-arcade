@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const CACHE_VER = "20261220n";
+  const CACHE_VER = "20261220o";
   const PAGE_SIZE = 40;
   const MAX_MABAR_PLAYERS = 16;
   const STORAGE_FAV = "kadra_favorites_v2";
@@ -1074,23 +1074,48 @@
   }
 
   function getMabarModalCard(modal) {
-    const roomInput = document.getElementById("roomCode");
-    return (
-      roomInput?.closest(".modal-card, .mabar-card, .modal-box, .modal-dialog, .dialog, .panel") ||
-      modal.querySelector(".modal-card, .mabar-card, .modal-box, .modal-shell, .dialog") ||
-      roomInput?.parentElement?.closest("div") ||
-      modal.firstElementChild ||
-      modal
-    );
+    const anchor =
+      document.getElementById("btnFilterMabar") ||
+      document.getElementById("roomCode") ||
+      document.getElementById("btnCloseMabar");
+
+    if (anchor && modal.contains(anchor)) {
+      let cur = anchor;
+      while (cur && cur.parentElement && cur.parentElement !== modal) {
+        cur = cur.parentElement;
+      }
+      if (cur && cur !== modal && cur.id !== "mabarBackdrop") {
+        return cur;
+      }
+    }
+
+    for (const child of Array.from(modal.children)) {
+      if (child.id !== "mabarBackdrop" && child.tagName !== "STYLE" && child.tagName !== "SCRIPT") {
+        return child;
+      }
+    }
+    return modal;
   }
 
-  function hideLegacyRoomRow() {
+  function hideLegacyRoomRow(card) {
     const roomInput = document.getElementById("roomCode");
+    const copyBtn = document.getElementById("btnCopyRoom");
     if (!roomInput) return;
+
     const row = roomInput.parentElement;
-    if (!row || row.id === "mabarHubPanel") return;
-    if (row.querySelector("#btnCloseMabar, h1, h2, h3, #mabarHubPanel")) return;
-    row.classList.add("kdr-legacy-hidden");
+    const isSafeRow =
+      row &&
+      row !== card &&
+      !row.contains(card) &&
+      row.id !== "mabarHubPanel" &&
+      !row.querySelector("#mabarHubPanel, #btnFilterMabar, #btnCloseMabar, h1, h2, h3");
+
+    if (isSafeRow) {
+      row.classList.add("kdr-legacy-hidden");
+    } else {
+      roomInput.classList.add("kdr-legacy-hidden");
+      if (copyBtn) copyBtn.classList.add("kdr-legacy-hidden");
+    }
   }
 
   function ensureMabarHubUi() {
@@ -1098,7 +1123,11 @@
     if (!modal) return null;
 
     const host = getMabarModalCard(modal);
-    hideLegacyRoomRow();
+    if (host && host !== modal) {
+      host.classList.add("kdr-mabar-modal-card");
+    }
+    hideLegacyRoomRow(host);
+
     let panel = document.getElementById("mabarHubPanel");
 
     if (!document.getElementById("kadraMabarFixStyle")) {
@@ -1106,30 +1135,28 @@
       style.id = "kadraMabarFixStyle";
       style.textContent = `
         #mabarModal:not(.hidden) {
-          position: fixed;
-          inset: 0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 16px;
-          box-sizing: border-box;
-          z-index: 9999;
+          position: fixed !important;
+          inset: 0 !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          padding: 12px !important;
+          box-sizing: border-box !important;
+          z-index: 9999 !important;
         }
-        #mabarModal .modal-card,
-        #mabarModal .mabar-card,
-        #mabarModal .modal-box,
-        #mabarModal .modal-shell {
-          box-sizing: border-box;
-          width: min(680px, 100%);
-          max-height: calc(100dvh - 32px);
-          overflow-y: auto;
-          overflow-x: hidden;
-          margin: 0 auto;
-          padding: 20px;
-          border-radius: 18px;
-          display: flex;
-          flex-direction: column;
-          gap: 14px;
+        #mabarModal .kdr-mabar-modal-card {
+          box-sizing: border-box !important;
+          width: min(640px, 100%) !important;
+          max-width: 100% !important;
+          max-height: calc(100dvh - 24px) !important;
+          overflow-y: auto !important;
+          overflow-x: hidden !important;
+          margin: 0 auto !important;
+          padding: 18px !important;
+          border-radius: 18px !important;
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 12px !important;
         }
         #mabarModal .kdr-legacy-hidden {
           display: none !important;
@@ -1144,9 +1171,15 @@
           flex-direction: column;
           gap: 12px;
           width: 100%;
-          padding-top: 12px;
+          padding: 12px 0 4px;
           border-top: 1px solid rgba(255,255,255,0.12);
           color: #f4f5f7;
+        }
+        .kdr-mabar-room-view {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          width: 100%;
         }
         .kdr-mabar-hidden {
           display: none !important;
@@ -1237,13 +1270,13 @@
         .kdr-mabar-input,
         .kdr-mabar-select {
           width: 100%;
-          min-height: 42px;
+          min-height: 44px;
           padding: 9px 12px;
           border-radius: 12px;
           border: 1px solid rgba(255,255,255,0.16);
           background: rgba(14,17,24,0.95);
           color: #f4f5f7;
-          font-size: 13px;
+          font-size: 14px;
           outline: none;
         }
         .kdr-mabar-input:focus,
@@ -1264,7 +1297,7 @@
           display: flex;
           flex-direction: column;
           gap: 10px;
-          padding: 14px;
+          padding: 13px;
           border-radius: 14px;
           background: rgba(255,255,255,0.04);
           border: 1px solid rgba(255,255,255,0.1);
@@ -1327,7 +1360,7 @@
           display: flex;
           flex-direction: column;
           gap: 7px;
-          max-height: 210px;
+          max-height: 200px;
           overflow-y: auto;
           padding-right: 2px;
         }
@@ -1401,7 +1434,7 @@
           flex: 1 1 140px;
         }
         .kdr-mabar-btn {
-          min-height: 42px;
+          min-height: 44px;
           padding: 9px 14px;
           border-radius: 12px;
           border: 1px solid rgba(255,255,255,0.16);
@@ -1427,7 +1460,7 @@
           cursor: not-allowed;
         }
         .kdr-mabar-btn.compact {
-          min-height: 36px;
+          min-height: 38px;
           padding: 7px 11px;
           font-size: 12px;
         }
@@ -1461,6 +1494,10 @@
         @media (max-width: 600px) {
           .kdr-mabar-entry-grid {
             grid-template-columns: minmax(0, 1fr);
+          }
+          .kdr-mabar-input,
+          .kdr-mabar-select {
+            font-size: 16px;
           }
           .kdr-code-btns {
             width: 100%;
@@ -1512,7 +1549,7 @@
           </div>
         </div>
 
-        <div id="mabarRoomView" class="kdr-mabar-hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="mabarRoomView" class="kdr-mabar-room-view kdr-mabar-hidden">
           <div class="kdr-code-banner">
             <div>
               <div class="kdr-code-label">Kode Room Aktif</div>
@@ -1549,7 +1586,16 @@
           Sinkronisasi room lintas HP/laptop aktif lewat WebRTC (PeerJS). Di dalam game eksternal, masuk ke server/kode room yang sama di dalam game tersebut.
         </p>
       `;
-      host.appendChild(panel);
+    }
+
+    const footerRow =
+      document.getElementById("btnFilterMabar")?.parentElement ||
+      document.getElementById("btnCloseMabar")?.parentElement;
+
+    if (footerRow && footerRow.parentElement === host && footerRow !== host) {
+      if (panel.parentElement !== host || panel.nextElementSibling !== footerRow) {
+        host.insertBefore(panel, footerRow);
+      }
     } else if (panel.parentElement !== host) {
       host.appendChild(panel);
     }
