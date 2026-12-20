@@ -1,10 +1,10 @@
 (() => {
   "use strict";
 
-  const CACHE_VER = "20261220r";
+  const CACHE_VER = "20261220s";
   const PAGE_SIZE = 40;
   const MAX_MABAR_PLAYERS = 16;
-  const MABAR_HUB_VER = "2";
+  const MABAR_HUB_VER = "3";
   const MABAR_PING_INTERVAL_MS = 10000;
   const MABAR_PONG_TIMEOUT_MS = 30000;
   const STORAGE_FAV = "kadra_favorites_v2";
@@ -13,6 +13,11 @@
   const STORAGE_CTRL = "kadra_ctrl_mode_v3";
   const STORAGE_DAILY_SPOT = "kadra_daily_spotlight_v1";
   const STORAGE_NICK = "kadra_mabar_nick_v1";
+
+  const PEERJS_CDNS = [
+    "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"
+  ];
 
   const KADRA_NAMED_ENTITIES = {
     amp: "&",
@@ -28,7 +33,7 @@
     ldquo: "\u201c",
     rdquo: "\u201d",
     hellip: "\u2026",
-    ouml: "\u00f6",
+    ouml: "\u00f6"
   };
 
   const REQUIRED_MABAR_IDS = [
@@ -108,14 +113,26 @@
   function setElVisible(el, show, displayMode = "flex") {
     if (!el) return;
     el.hidden = !show;
-    el.classList.toggle("kdr-mabar-hidden", !show);
-    el.classList.toggle("hidden", !show);
-    el.classList.toggle("kdr-mabar-active", show);
     if (show) {
+      el.removeAttribute("hidden");
+      el.classList.remove("kdr-mabar-hidden", "hidden");
+      el.classList.add("kdr-mabar-active");
       el.style.setProperty("display", displayMode, "important");
       el.style.setProperty("visibility", "visible", "important");
       el.style.setProperty("opacity", "1", "important");
+      el.style.setProperty("pointer-events", "auto", "important");
+      if (displayMode === "flex" || displayMode === "grid") {
+        el.style.setProperty("height", "auto", "important");
+        el.style.setProperty("max-height", "none", "important");
+        el.style.setProperty("overflow", "visible", "important");
+        el.style.setProperty("flex-shrink", "0", "important");
+        el.style.setProperty("grid-column", "1 / -1", "important");
+        el.style.setProperty("width", "100%", "important");
+      }
     } else {
+      el.setAttribute("hidden", "");
+      el.classList.add("kdr-mabar-hidden", "hidden");
+      el.classList.remove("kdr-mabar-active");
       el.style.setProperty("display", "none", "important");
     }
   }
@@ -279,35 +296,35 @@
   ];
 
   const CURATED_GAMES = [
-    { id:"cur-bloxd", thumb:"", title:"Bloxd.io", url:"https://bloxd.io/", category:"Voxel", genres:["mabar","voxel","adventure"], meta:"VOXEL · MULTIPLAYER", badge:"VIRAL MABAR", badgeClass:"viral" },
-    { id:"cur-miniblox", title:"Miniblox", url:"https://miniblox.io/", category:"Voxel", genres:["mabar","voxel","adventure","action"], meta:"VOXEL · MULTIPLAYER", badge:"VIRAL MABAR", badgeClass:"viral" },
-    { id:"cur-minefun", title:"MineFun.io", url:"https://minefun.io/", category:"Voxel", genres:["mabar","voxel","adventure"], meta:"VOXEL · MULTIPLAYER", badge:"VIRAL MABAR", badgeClass:"viral" },
-    { id:"cur-voxiom", title:"Voxiom.io", url:"https://voxiom.io/", category:"Shooting", genres:["mabar","voxel","shooting","action"], meta:"VOXEL · FPS", badge:"VIRAL MABAR", badgeClass:"viral" },
-    { id:"cur-smashkarts", title:"Smash Karts", url:"https://smashkarts.io/", category:"Racing", genres:["mabar","racing","arcade","action"], meta:"MULTIPLAYER · ARENA", badge:"VIRAL MABAR", badgeClass:"viral" },
-    { id:"cur-shell", title:"Shell Shockers", url:"https://shellshock.io/", category:"Shooting", genres:["mabar","shooting","action"], meta:"MULTIPLAYER · FPS", badge:"VIRAL MABAR", badgeClass:"viral" },
-    { id:"cur-krunker", title:"Krunker.io", url:"https://krunker.io/", category:"Shooting", genres:["mabar","shooting","action"], meta:"MULTIPLAYER · FPS", badge:"VIRAL MABAR", badgeClass:"viral" },
-    { id:"cur-deadshot", title:"DEADSHOT.io", url:"https://deadshot.io/", category:"Shooting", genres:["mabar","shooting","action"], meta:"MULTIPLAYER", badge:"MABAR", badgeClass:"" },
-    { id:"cur-kirka", title:"Kirka.io", url:"https://kirka.io/", category:"Shooting", genres:["mabar","voxel","shooting","action"], meta:"VOXEL · FPS", badge:"FPS", badgeClass:"" },
-    { id:"cur-skribbl", title:"Skribbl.io", url:"https://skribbl.io/", category:"Puzzles", genres:["mabar","puzzles","hypercasual"], meta:"PARTY · MULTIPLAYER", badge:"PARTY MABAR", badgeClass:"" },
-    { id:"cur-gartic", title:"Gartic Phone", url:"https://garticphone.com/", category:"Puzzles", genres:["mabar","puzzles","hypercasual"], meta:"PARTY · MABAR", badge:"PARTY MABAR", badgeClass:"" },
-    { id:"cur-mcclassic", title:"Minecraft Classic", url:"https://classic.minecraft.net/", category:"Voxel", genres:["voxel","adventure"], meta:"SANDBOX · RETRO", badge:"RETRO", badgeClass:"" }
+    { id: "cur-bloxd", thumb: "", title: "Bloxd.io", url: "https://bloxd.io/", category: "Voxel", genres: ["mabar", "voxel", "adventure"], meta: "VOXEL · MULTIPLAYER", badge: "VIRAL MABAR", badgeClass: "viral" },
+    { id: "cur-miniblox", title: "Miniblox", url: "https://miniblox.io/", category: "Voxel", genres: ["mabar", "voxel", "adventure", "action"], meta: "VOXEL · MULTIPLAYER", badge: "VIRAL MABAR", badgeClass: "viral" },
+    { id: "cur-minefun", title: "MineFun.io", url: "https://minefun.io/", category: "Voxel", genres: ["mabar", "voxel", "adventure"], meta: "VOXEL · MULTIPLAYER", badge: "VIRAL MABAR", badgeClass: "viral" },
+    { id: "cur-voxiom", title: "Voxiom.io", url: "https://voxiom.io/", category: "Shooting", genres: ["mabar", "voxel", "shooting", "action"], meta: "VOXEL · FPS", badge: "VIRAL MABAR", badgeClass: "viral" },
+    { id: "cur-smashkarts", title: "Smash Karts", url: "https://smashkarts.io/", category: "Racing", genres: ["mabar", "racing", "arcade", "action"], meta: "MULTIPLAYER · ARENA", badge: "VIRAL MABAR", badgeClass: "viral" },
+    { id: "cur-shell", title: "Shell Shockers", url: "https://shellshock.io/", category: "Shooting", genres: ["mabar", "shooting", "action"], meta: "MULTIPLAYER · FPS", badge: "VIRAL MABAR", badgeClass: "viral" },
+    { id: "cur-krunker", title: "Krunker.io", url: "https://krunker.io/", category: "Shooting", genres: ["mabar", "shooting", "action"], meta: "MULTIPLAYER · FPS", badge: "VIRAL MABAR", badgeClass: "viral" },
+    { id: "cur-deadshot", title: "DEADSHOT.io", url: "https://deadshot.io/", category: "Shooting", genres: ["mabar", "shooting", "action"], meta: "MULTIPLAYER", badge: "MABAR", badgeClass: "" },
+    { id: "cur-kirka", title: "Kirka.io", url: "https://kirka.io/", category: "Shooting", genres: ["mabar", "voxel", "shooting", "action"], meta: "VOXEL · FPS", badge: "FPS", badgeClass: "" },
+    { id: "cur-skribbl", title: "Skribbl.io", url: "https://skribbl.io/", category: "Puzzles", genres: ["mabar", "puzzles", "hypercasual"], meta: "PARTY · MULTIPLAYER", badge: "PARTY MABAR", badgeClass: "" },
+    { id: "cur-gartic", title: "Gartic Phone", url: "https://garticphone.com/", category: "Puzzles", genres: ["mabar", "puzzles", "hypercasual"], meta: "PARTY · MABAR", badge: "PARTY MABAR", badgeClass: "" },
+    { id: "cur-mcclassic", title: "Minecraft Classic", url: "https://classic.minecraft.net/", category: "Voxel", genres: ["voxel", "adventure"], meta: "SANDBOX · RETRO", badge: "RETRO", badgeClass: "" }
   ];
 
   const CATEGORIES = [
     { slug: "all", label: "Semua Game", sub: "Kurasi HD Ultra, Open World & ribuan game web gratis." },
-    { slug: "hd-ultra", label: "HD Ultra", sub: "Koleksi 3D WebGL original dengan grafis HD & ULTRA.", keys: ["hd-ultra","hd ultra","ultra","kadra original"] },
-    { slug: "open-world", label: "Open World", sub: "Eksplorasi dunia terbuka ala GTA V & free roam.", keys: ["open world","open-world","sandbox","gta","free roam","freeroam"] },
-    { slug: "mabar", label: "Mabar / Multiplayer", sub: "Game seru buat main bareng teman secara online.", keys: ["mabar","multiplayer","io",".io","co-op","coop","party","pvp","online"] },
-    { slug: "voxel", label: "Voxel & ala Minecraft", sub: "Bangun blok, survival & parkour bergaya kotak.", keys: ["voxel","minecraft","block","blok","craft","bloxd","miniblox","minefun","voxiom","kirka"] },
-    { slug: "puzzles", label: "Puzzles", sub: "Asah otak, teka-teki, logika & party quiz.", keys: ["puzzle","puzzles","logic","brain","quiz","match","tetris","mahjong","chess","sudoku","word","draw","skribbl","gartic"] },
-    { slug: "hypercasual", label: "Hypercasual", sub: "Ringan, cepat, langsung main dalam hitungan detik.", keys: ["hypercasual","casual","clicker","idle","tap","runner","stack","merge","simple"] },
-    { slug: "arcade", label: "Arcade", sub: "Skor tinggi, refleks cepat & klasik retro.", keys: ["arcade","retro","classic","platform","snake","flappy","run","jump","obby"] },
-    { slug: "adventure", label: "Adventure", sub: "Petualangan, eksplorasi & misi bertahan hidup.", keys: ["adventure","petualangan","survival","quest","explore","rpg","escape","story","dino"] },
-    { slug: "racing", label: "Racing", sub: "Balap mobil, drift, motor & sirkuit.", keys: ["racing","race","balap","car","drift","kart","drive","driving","highway","moto","bike","rally","formula"] },
-    { slug: "shooting", label: "Shooting", sub: "FPS, sniper, arena tempur & aksi tembak.", keys: ["shoot","shooting","shooter","fps","gun","sniper","combat","battle","war","army","krunker","shell","deadshot"] },
-    { slug: "sports", label: "Sports", sub: "Sepak bola, basket, tenis & olahraga lainnya.", keys: ["sport","sports","soccer","football","basketball","basket","tennis","golf","pool","billiard","volleyball"] },
-    { slug: "girls", label: "Girls", sub: "Fashion, masak, makeup, dekorasi & kreatif.", keys: ["girl","girls","dress","fashion","makeup","cook","cooking","salon","hair","nail","princess","doll","decor"] },
-    { slug: "action", label: "Action", sub: "Laga cepat, pertarungan, ninja & superhero.", keys: ["action","aksi","fight","fighting","ninja","stickman","zombie","hero","parkour","arena"] }
+    { slug: "hd-ultra", label: "HD Ultra", sub: "Koleksi 3D WebGL original dengan grafis HD & ULTRA.", keys: ["hd-ultra", "hd ultra", "ultra", "kadra original"] },
+    { slug: "open-world", label: "Open World", sub: "Eksplorasi dunia terbuka ala GTA V & free roam.", keys: ["open world", "open-world", "sandbox", "gta", "free roam", "freeroam"] },
+    { slug: "mabar", label: "Mabar / Multiplayer", sub: "Game seru buat main bareng teman secara online.", keys: ["mabar", "multiplayer", "io", ".io", "co-op", "coop", "party", "pvp", "online"] },
+    { slug: "voxel", label: "Voxel & ala Minecraft", sub: "Bangun blok, survival & parkour bergaya kotak.", keys: ["voxel", "minecraft", "block", "blok", "craft", "bloxd", "miniblox", "minefun", "voxiom", "kirka"] },
+    { slug: "puzzles", label: "Puzzles", sub: "Asah otak, teka-teki, logika & party quiz.", keys: ["puzzle", "puzzles", "logic", "brain", "quiz", "match", "tetris", "mahjong", "chess", "sudoku", "word", "draw", "skribbl", "gartic"] },
+    { slug: "hypercasual", label: "Hypercasual", sub: "Ringan, cepat, langsung main dalam hitungan detik.", keys: ["hypercasual", "casual", "clicker", "idle", "tap", "runner", "stack", "merge", "simple"] },
+    { slug: "arcade", label: "Arcade", sub: "Skor tinggi, refleks cepat & klasik retro.", keys: ["arcade", "retro", "classic", "platform", "snake", "flappy", "run", "jump", "obby"] },
+    { slug: "adventure", label: "Adventure", sub: "Petualangan, eksplorasi & misi bertahan hidup.", keys: ["adventure", "petualangan", "survival", "quest", "explore", "rpg", "escape", "story", "dino"] },
+    { slug: "racing", label: "Racing", sub: "Balap mobil, drift, motor & sirkuit.", keys: ["racing", "race", "balap", "car", "drift", "kart", "drive", "driving", "highway", "moto", "bike", "rally", "formula"] },
+    { slug: "shooting", label: "Shooting", sub: "FPS, sniper, arena tempur & aksi tembak.", keys: ["shoot", "shooting", "shooter", "fps", "gun", "sniper", "combat", "battle", "war", "army", "krunker", "shell", "deadshot"] },
+    { slug: "sports", label: "Sports", sub: "Sepak bola, basket, tenis & olahraga lainnya.", keys: ["sport", "sports", "soccer", "football", "basketball", "basket", "tennis", "golf", "pool", "billiard", "volleyball"] },
+    { slug: "girls", label: "Girls", sub: "Fashion, masak, makeup, dekorasi & kreatif.", keys: ["girl", "girls", "dress", "fashion", "makeup", "cook", "cooking", "salon", "hair", "nail", "princess", "doll", "decor"] },
+    { slug: "action", label: "Action", sub: "Laga cepat, pertarungan, ninja & superhero.", keys: ["action", "aksi", "fight", "fighting", "ninja", "stickman", "zombie", "hero", "parkour", "arena"] }
   ];
 
   const MARQUEE_ITEMS = [
@@ -378,9 +395,12 @@
   let lenisTickerFn = null;
   let lenisRafId = null;
   let searchDebounceTimer = null;
+  let searchInput = null;
+  let clearSearch = null;
+  let searchKbd = null;
 
   /* =========================================================
-     UPGRADE BACKGROUND, LIQUID GLASS & RESPONSIVE (HP/WINDOWS)
+     BACKGROUND, LIQUID GLASS & RESPONSIVE (HP / WINDOWS)
      ========================================================= */
 
   function ensureUiUpgradeStyle() {
@@ -415,9 +435,7 @@
         overflow-x: clip;
         -webkit-tap-highlight-color: transparent;
       }
-      *, *::before, *::after {
-        box-sizing: border-box;
-      }
+      *, *::before, *::after { box-sizing: border-box; }
 
       ::-webkit-scrollbar { width: 8px; height: 8px; }
       ::-webkit-scrollbar-track { background: #06090e; }
@@ -725,9 +743,9 @@
         }
       }
 
-      const searchEl = document.getElementById("searchInput");
-      if (searchEl && searchEl.parentElement && searchEl.parentElement !== topbar) {
-        searchEl.parentElement.classList.add("kdr-topbar-search");
+      const sEl = document.getElementById("searchInput");
+      if (sEl && sEl.parentElement && sEl.parentElement !== topbar) {
+        sEl.parentElement.classList.add("kdr-topbar-search");
       }
     }
 
@@ -1054,47 +1072,39 @@
     }
   }
 
-  function loadPeerJs() {
-    if (typeof window.Peer === "function") return Promise.resolve(window.Peer);
-    if (peerJsLoadPromise) return peerJsLoadPromise;
-    peerJsLoadPromise = new Promise((resolve, reject) => {
-      const existing = document.querySelector('script[data-kadra-peerjs="1"]');
-      if (existing) {
-        existing.addEventListener(
-          "load",
-          () => {
-            if (typeof window.Peer === "function") resolve(window.Peer);
-            else reject(new Error("PeerJS gagal diinisialisasi."));
-          },
-          { once: true }
-        );
-        existing.addEventListener(
-          "error",
-          () => {
-            peerJsLoadPromise = null;
-            reject(new Error("Gagal memuat library PeerJS."));
-          },
-          { once: true }
-        );
-        return;
-      }
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js";
+      script.src = src;
       script.async = true;
       script.dataset.kadraPeerjs = "1";
       script.onload = () => {
         if (typeof window.Peer === "function") resolve(window.Peer);
         else {
-          peerJsLoadPromise = null;
-          reject(new Error("Library PeerJS tidak tersedia."));
+          script.remove();
+          reject(new Error("PeerJS gagal diinisialisasi."));
         }
       };
       script.onerror = () => {
-        peerJsLoadPromise = null;
-        reject(new Error("Tidak dapat terhubung ke CDN PeerJS. Cek koneksi internet."));
+        script.remove();
+        reject(new Error(`Gagal memuat ${src}`));
       };
       document.head.appendChild(script);
     });
+  }
+
+  function loadPeerJs() {
+    if (typeof window.Peer === "function") return Promise.resolve(window.Peer);
+    if (peerJsLoadPromise) return peerJsLoadPromise;
+    peerJsLoadPromise = (async () => {
+      for (const cdnUrl of PEERJS_CDNS) {
+        try {
+          return await loadScriptOnce(cdnUrl);
+        } catch {}
+      }
+      peerJsLoadPromise = null;
+      throw new Error("Tidak dapat terhubung ke CDN PeerJS. Cek koneksi internet.");
+    })();
     return peerJsLoadPromise;
   }
 
@@ -1986,9 +1996,12 @@
     }
     hideLegacyRoomRow(host);
 
-    if (!document.getElementById("kadraMabarFixStyle")) {
+    const oldStyle = document.getElementById("kadraMabarFixStyle");
+    if (oldStyle) oldStyle.remove();
+
+    if (!document.getElementById("kadraMabarFixStyleV3")) {
       const style = document.createElement("style");
-      style.id = "kadraMabarFixStyle";
+      style.id = "kadraMabarFixStyleV3";
       style.textContent = `
         #kdrFloatingToast {
           position: fixed;
@@ -2012,18 +2025,9 @@
           max-width: min(92vw, 460px);
           text-align: center;
         }
-        #kdrFloatingToast.is-visible {
-          opacity: 1;
-          transform: translate(-50%, 0);
-        }
-        #kdrFloatingToast.tone-ok {
-          border-color: rgba(54, 230, 121, 0.45);
-          color: #b8ffd2;
-        }
-        #kdrFloatingToast.tone-err {
-          border-color: rgba(255, 91, 110, 0.5);
-          color: #ffc5cc;
-        }
+        #kdrFloatingToast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+        #kdrFloatingToast.tone-ok { border-color: rgba(54, 230, 121, 0.45); color: #b8ffd2; }
+        #kdrFloatingToast.tone-err { border-color: rgba(255, 91, 110, 0.5); color: #ffc5cc; }
 
         .kdr-ingame-bar {
           display: flex;
@@ -2032,24 +2036,14 @@
           flex-wrap: wrap;
           gap: 8px;
           padding: 8px 12px;
-          background: rgba(14, 22, 18, 0.92);
-          border-bottom: 1px solid rgba(200, 255, 46, 0.22);
+          background: rgba(14, 22, 18, 0.94);
+          border-bottom: 1px solid rgba(200, 255, 46, 0.24);
           color: #e8ffad;
           font-size: 12px;
           font-weight: 700;
         }
-        .kdr-ingame-left {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          min-width: 0;
-        }
-        .kdr-ingame-actions {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          flex-wrap: wrap;
-        }
+        .kdr-ingame-left { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+        .kdr-ingame-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
         #mabarModal:not(.hidden) {
           position: fixed !important;
@@ -2086,33 +2080,50 @@
           background: rgba(12, 16, 23, 0.97) !important;
         }
         #mabarModal .kdr-legacy-hidden { display: none !important; }
-        #mabarHubPanel, #mabarHubPanel * { box-sizing: border-box; min-width: 0; }
-        #mabarHubPanel {
+
+        #mabarModal #mabarHubPanel,
+        #mabarModal #mabarHubPanel * { box-sizing: border-box; min-width: 0; }
+        #mabarModal #mabarHubPanel {
           display: flex !important;
-          flex-direction: column;
+          flex-direction: column !important;
+          flex: 0 0 auto !important;
+          grid-column: 1 / -1 !important;
           gap: 12px;
-          width: 100%;
+          width: 100% !important;
+          height: auto !important;
+          max-height: none !important;
+          overflow: visible !important;
           padding: 12px 0 4px;
-          border-top: 1px solid rgba(255,255,255,0.12);
+          border-top: 1px solid rgba(255, 255, 255, 0.12);
           color: #f4f5f7;
         }
-        #mabarHubPanel .kdr-mabar-hidden,
-        #mabarHubPanel .hidden {
+        #mabarModal #mabarHubPanel .kdr-mabar-hidden,
+        #mabarModal #mabarHubPanel .hidden {
           display: none !important;
         }
-        #mabarHubPanel #mabarEntryView.kdr-mabar-active {
+        #mabarModal #mabarHubPanel #mabarEntryView.kdr-mabar-active {
           display: grid !important;
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 12px;
-          width: 100%;
-        }
-        #mabarHubPanel #mabarRoomView.kdr-mabar-active {
-          display: flex !important;
-          flex-direction: column;
-          gap: 12px;
-          width: 100%;
+          width: 100% !important;
+          height: auto !important;
+          max-height: none !important;
           visibility: visible !important;
           opacity: 1 !important;
+          overflow: visible !important;
+          flex: 0 0 auto !important;
+        }
+        #mabarModal #mabarHubPanel #mabarRoomView.kdr-mabar-active {
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 12px;
+          width: 100% !important;
+          height: auto !important;
+          max-height: none !important;
+          visibility: visible !important;
+          opacity: 1 !important;
+          overflow: visible !important;
+          flex: 0 0 auto !important;
         }
 
         .kdr-mabar-statusbar {
@@ -2123,26 +2134,14 @@
           gap: 8px;
           padding: 9px 12px;
           border-radius: 12px;
-          background: rgba(255,255,255,0.05);
-          border: 1px solid rgba(255,255,255,0.09);
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.09);
         }
-        .kdr-conn-wrap {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 12px;
-          font-weight: 700;
-        }
-        .kdr-conn-dot {
-          width: 9px;
-          height: 9px;
-          border-radius: 999px;
-          background: #7b8496;
-          flex: 0 0 9px;
-        }
-        .kdr-conn-dot.online { background: #36e679; box-shadow: 0 0 0 4px rgba(54,230,121,0.18); }
-        .kdr-conn-dot.connecting { background: #f5b935; box-shadow: 0 0 0 4px rgba(245,185,53,0.18); }
-        .kdr-conn-dot.error { background: #ff5b6e; box-shadow: 0 0 0 4px rgba(255,91,110,0.18); }
+        .kdr-conn-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+        .kdr-conn-dot { width: 9px; height: 9px; border-radius: 999px; background: #7b8496; flex: 0 0 9px; }
+        .kdr-conn-dot.online { background: #36e679; box-shadow: 0 0 0 4px rgba(54, 230, 121, 0.18); }
+        .kdr-conn-dot.connecting { background: #f5b935; box-shadow: 0 0 0 4px rgba(245, 185, 53, 0.18); }
+        .kdr-conn-dot.error { background: #ff5b6e; box-shadow: 0 0 0 4px rgba(255, 91, 110, 0.18); }
 
         .kdr-role-pill {
           padding: 4px 10px;
@@ -2150,24 +2149,24 @@
           font-size: 11px;
           font-weight: 800;
           letter-spacing: 0.05em;
-          background: rgba(255,255,255,0.09);
-          color: rgba(244,245,247,0.9);
+          background: rgba(255, 255, 255, 0.09);
+          color: rgba(244, 245, 247, 0.9);
         }
         .kdr-role-pill.host { background: #c8ff2e; color: #0c0f14; }
-        .kdr-role-pill.guest { background: rgba(54,230,121,0.2); color: #6ff7a2; }
+        .kdr-role-pill.guest { background: rgba(54, 230, 121, 0.2); color: #6ff7a2; }
 
         .kdr-mabar-notice {
           padding: 10px 12px;
           border-radius: 12px;
           font-size: 12.5px;
           line-height: 1.45;
-          background: rgba(255,255,255,0.06);
-          border: 1px solid rgba(255,255,255,0.08);
-          color: rgba(244,245,247,0.92);
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          color: rgba(244, 245, 247, 0.92);
           overflow-wrap: anywhere;
         }
-        .kdr-mabar-notice.ok { background: rgba(54,230,121,0.11); border-color: rgba(54,230,121,0.3); color: #baf9d1; }
-        .kdr-mabar-notice.err { background: rgba(255,91,110,0.12); border-color: rgba(255,91,110,0.32); color: #ffd0d5; }
+        .kdr-mabar-notice.ok { background: rgba(54, 230, 121, 0.11); border-color: rgba(54, 230, 121, 0.3); color: #baf9d1; }
+        .kdr-mabar-notice.err { background: rgba(255, 91, 110, 0.12); border-color: rgba(255, 91, 110, 0.32); color: #ffd0d5; }
 
         .kdr-mabar-field {
           display: flex;
@@ -2175,7 +2174,7 @@
           gap: 6px;
           font-size: 12px;
           font-weight: 600;
-          color: rgba(244,245,247,0.85);
+          color: rgba(244, 245, 247, 0.85);
           width: 100%;
         }
         .kdr-mabar-input, .kdr-mabar-select {
@@ -2183,13 +2182,13 @@
           min-height: 44px;
           padding: 9px 12px;
           border-radius: 12px;
-          border: 1px solid rgba(255,255,255,0.16);
-          background: rgba(14,17,24,0.95);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          background: rgba(14, 17, 24, 0.95);
           color: #f4f5f7;
           font-size: 14px;
           outline: none;
         }
-        .kdr-mabar-input:focus, .kdr-mabar-select:focus { border-color: rgba(200,255,46,0.75); }
+        .kdr-mabar-input:focus, .kdr-mabar-select:focus { border-color: rgba(200, 255, 46, 0.75); }
         .kdr-mabar-select:disabled { opacity: 0.72; cursor: not-allowed; }
 
         .kdr-mabar-card {
@@ -2198,8 +2197,8 @@
           gap: 10px;
           padding: 13px;
           border-radius: 14px;
-          background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.1);
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.1);
         }
         .kdr-mabar-card-title { font-size: 13px; font-weight: 800; color: #f4f5f7; }
 
@@ -2211,10 +2210,10 @@
           gap: 10px;
           padding: 12px 14px;
           border-radius: 14px;
-          background: linear-gradient(135deg, rgba(200,255,46,0.1), rgba(54,230,121,0.06));
-          border: 1px solid rgba(200,255,46,0.34);
+          background: linear-gradient(135deg, rgba(200, 255, 46, 0.1), rgba(54, 230, 121, 0.06));
+          border: 1px solid rgba(200, 255, 46, 0.34);
         }
-        .kdr-code-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(244,245,247,0.72); }
+        .kdr-code-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(244, 245, 247, 0.72); }
         .kdr-code-value {
           font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
           font-size: 22px;
@@ -2231,8 +2230,8 @@
           gap: 12px;
           padding: 10px 12px;
           border-radius: 14px;
-          background: rgba(255,255,255,0.045);
-          border: 1px solid rgba(255,255,255,0.1);
+          background: rgba(255, 255, 255, 0.045);
+          border: 1px solid rgba(255, 255, 255, 0.1);
         }
         .kdr-game-preview img {
           width: 86px;
@@ -2240,13 +2239,13 @@
           object-fit: cover;
           border-radius: 10px;
           flex: 0 0 86px;
-          border: 1px solid rgba(255,255,255,0.12);
+          border: 1px solid rgba(255, 255, 255, 0.12);
           background: #0a0f18;
         }
         .kdr-game-preview-info { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; }
         .kdr-game-preview-kicker { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: #c8ff2e; text-transform: uppercase; }
         .kdr-game-preview-title { font-size: 14.5px; font-weight: 800; color: #f4f5f7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .kdr-game-preview-meta { font-size: 11px; color: rgba(244,245,247,0.65); }
+        .kdr-game-preview-meta { font-size: 11px; color: rgba(244, 245, 247, 0.65); }
 
         .kdr-members-box {
           display: flex;
@@ -2254,8 +2253,8 @@
           gap: 10px;
           padding: 12px;
           border-radius: 14px;
-          background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.09);
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.09);
         }
         .kdr-members-head {
           display: flex;
@@ -2264,7 +2263,7 @@
           gap: 8px;
           font-size: 12px;
           font-weight: 800;
-          color: rgba(244,245,247,0.92);
+          color: rgba(244, 245, 247, 0.92);
         }
         .kdr-member-grid {
           display: grid;
@@ -2281,25 +2280,16 @@
           padding: 10px;
           border-radius: 13px;
           background: rgba(14, 18, 26, 0.9);
-          border: 1px solid rgba(255,255,255,0.1);
+          border: 1px solid rgba(255, 255, 255, 0.1);
           position: relative;
         }
         .kdr-player-card.is-host {
-          border-color: rgba(200,255,46,0.45);
-          background: linear-gradient(135deg, rgba(200,255,46,0.08), rgba(14,18,26,0.94));
+          border-color: rgba(200, 255, 46, 0.45);
+          background: linear-gradient(135deg, rgba(200, 255, 46, 0.08), rgba(14, 18, 26, 0.94));
         }
-        .kdr-player-card.is-ready:not(.is-host) {
-          border-color: rgba(54,230,121,0.42);
-        }
-        .kdr-player-card.is-playing {
-          border-color: rgba(56,189,248,0.52);
-        }
-        .kdr-player-avatar-wrap {
-          position: relative;
-          flex: 0 0 42px;
-          width: 42px;
-          height: 42px;
-        }
+        .kdr-player-card.is-ready:not(.is-host) { border-color: rgba(54, 230, 121, 0.42); }
+        .kdr-player-card.is-playing { border-color: rgba(56, 189, 248, 0.52); }
+        .kdr-player-avatar-wrap { position: relative; flex: 0 0 42px; width: 42px; height: 42px; }
         .kdr-player-avatar {
           width: 42px;
           height: 42px;
@@ -2310,7 +2300,7 @@
           font-weight: 900;
           font-size: 16px;
           color: #fff;
-          box-shadow: inset 0 1px 0 rgba(255,255,255,0.32);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
         }
         .kdr-player-online {
           position: absolute;
@@ -2329,30 +2319,16 @@
           left: -4px;
           font-size: 13px;
           line-height: 1;
-          filter: drop-shadow(0 2px 4px rgba(0,0,0,0.65));
+          filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
         }
         .kdr-player-info { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
-        .kdr-player-name {
-          font-size: 13px;
-          font-weight: 800;
-          color: #f4f5f7;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .kdr-player-sub { font-size: 11px; color: rgba(244,245,247,0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .kdr-member-badge {
-          padding: 4px 8px;
-          border-radius: 999px;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 0.04em;
-          flex: 0 0 auto;
-        }
+        .kdr-player-name { font-size: 13px; font-weight: 800; color: #f4f5f7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kdr-player-sub { font-size: 11px; color: rgba(244, 245, 247, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kdr-member-badge { padding: 4px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; flex: 0 0 auto; }
         .kdr-member-badge.host { background: #c8ff2e; color: #0c0f14; }
-        .kdr-member-badge.ready { background: rgba(54,230,121,0.2); color: #74ffa9; }
-        .kdr-member-badge.playing { background: rgba(56,189,248,0.22); color: #7dd3fc; }
-        .kdr-member-badge.wait { background: rgba(255,255,255,0.09); color: rgba(244,245,247,0.72); }
+        .kdr-member-badge.ready { background: rgba(54, 230, 121, 0.2); color: #74ffa9; }
+        .kdr-member-badge.playing { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; }
+        .kdr-member-badge.wait { background: rgba(255, 255, 255, 0.09); color: rgba(244, 245, 247, 0.72); }
 
         .kdr-player-slot-empty {
           display: flex;
@@ -2360,16 +2336,16 @@
           gap: 10px;
           padding: 10px;
           border-radius: 13px;
-          border: 1px dashed rgba(255,255,255,0.16);
-          background: rgba(255,255,255,0.02);
-          color: rgba(244,245,247,0.44);
+          border: 1px dashed rgba(255, 255, 255, 0.16);
+          background: rgba(255, 255, 255, 0.02);
+          color: rgba(244, 245, 247, 0.44);
           font-size: 12px;
         }
         .kdr-slot-plus {
           width: 42px;
           height: 42px;
           border-radius: 999px;
-          border: 1px dashed rgba(255,255,255,0.2);
+          border: 1px dashed rgba(255, 255, 255, 0.2);
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -2384,29 +2360,24 @@
           gap: 6px;
           padding: 10px 12px;
           border-radius: 12px;
-          background: rgba(0,0,0,0.26);
-          border: 1px solid rgba(255,255,255,0.07);
+          background: rgba(0, 0, 0, 0.26);
+          border: 1px solid rgba(255, 255, 255, 0.07);
         }
-        .kdr-activity-title { font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(244,245,247,0.55); }
+        .kdr-activity-title { font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(244, 245, 247, 0.55); }
         .kdr-activity-list { display: flex; flex-direction: column; gap: 4px; max-height: 76px; overflow-y: auto; }
-        .kdr-activity-row { font-size: 11.5px; color: rgba(244,245,247,0.82); display: flex; gap: 8px; line-height: 1.35; }
+        .kdr-activity-row { font-size: 11.5px; color: rgba(244, 245, 247, 0.82); display: flex; gap: 8px; line-height: 1.35; }
         .kdr-activity-row.ok { color: #b5ffcf; }
         .kdr-activity-row.err { color: #ffb8c0; }
-        .kdr-activity-time { color: rgba(244,245,247,0.42); font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; flex: 0 0 auto; }
+        .kdr-activity-time { color: rgba(244, 245, 247, 0.42); font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; flex: 0 0 auto; }
 
-        .kdr-mabar-actions {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-          width: 100%;
-        }
+        .kdr-mabar-actions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
         .kdr-mabar-actions .kdr-mabar-btn { flex: 1 1 140px; }
         .kdr-mabar-btn {
           min-height: 44px;
           padding: 9px 14px;
           border-radius: 12px;
-          border: 1px solid rgba(255,255,255,0.16);
-          background: rgba(255,255,255,0.08);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          background: rgba(255, 255, 255, 0.08);
           color: #f4f5f7;
           cursor: pointer;
           font-weight: 700;
@@ -2420,23 +2391,19 @@
           white-space: normal;
           transition: background 0.15s ease, transform 0.1s ease;
         }
-        .kdr-mabar-btn:hover:not(:disabled) { background: rgba(255,255,255,0.14); }
+        .kdr-mabar-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
         .kdr-mabar-btn:disabled { opacity: 0.55; cursor: not-allowed; }
         .kdr-mabar-btn.compact { min-height: 36px; padding: 6px 11px; font-size: 12px; }
         .kdr-mabar-btn.primary { background: #c8ff2e; color: #0c0f14; border-color: transparent; font-weight: 800; }
         .kdr-mabar-btn.primary:hover:not(:disabled) { background: #d8ff66; }
-        .kdr-mabar-btn.ready-on { background: rgba(54,230,121,0.22); border-color: rgba(54,230,121,0.45); color: #82ffb0; }
-        .kdr-mabar-btn.danger { background: rgba(255,91,110,0.12); border-color: rgba(255,91,110,0.34); color: #ff9aa6; }
-        .kdr-mabar-btn.danger:hover:not(:disabled) { background: rgba(255,91,110,0.22); }
-        .kdr-mabar-hint { font-size: 11px; line-height: 1.45; color: rgba(244,245,247,0.58); margin: 0; }
+        .kdr-mabar-btn.ready-on { background: rgba(54, 230, 121, 0.22); border-color: rgba(54, 230, 121, 0.45); color: #82ffb0; }
+        .kdr-mabar-btn.danger { background: rgba(255, 91, 110, 0.12); border-color: rgba(255, 91, 110, 0.34); color: #ff9aa6; }
+        .kdr-mabar-btn.danger:hover:not(:disabled) { background: rgba(255, 91, 110, 0.22); }
+        .kdr-mabar-hint { font-size: 11px; line-height: 1.45; color: rgba(244, 245, 247, 0.58); margin: 0; }
 
         @media (max-width: 640px) {
-          #mabarHubPanel #mabarEntryView.kdr-mabar-active {
-            grid-template-columns: minmax(0, 1fr);
-          }
-          .kdr-member-grid {
-            grid-template-columns: minmax(0, 1fr);
-          }
+          #mabarModal #mabarHubPanel #mabarEntryView.kdr-mabar-active { grid-template-columns: minmax(0, 1fr); }
+          .kdr-member-grid { grid-template-columns: minmax(0, 1fr); }
           .kdr-mabar-input, .kdr-mabar-select { font-size: 16px; }
           .kdr-code-btns { width: 100%; }
           .kdr-code-btns .kdr-mabar-btn { flex: 1 1 120px; }
@@ -2541,7 +2508,7 @@
         </div>
 
         <p class="kdr-mabar-hint">
-          Sinkronisasi room lintas HP/laptop aktif lewat WebRTC (PeerJS). Saat Host menekan <b>Mulai Game Bersama</b>, semua anggota di room otomatis ikut masuk ke game yang sama.
+          Sinkronisasi room lintas HP/laptop aktif lewat WebRTC (PeerJS) · <b>v${CACHE_VER}</b>. Saat Host menekan <b>Mulai Game Bersama</b>, semua anggota otomatis ikut membuka game yang sama.
         </p>
       `;
     }
@@ -2562,7 +2529,7 @@
     return panel;
   }
 
-  function populateMabarGameSelects(forcedGameId = "") {
+  function populateMabarGameSelects(forcedGameId = "", panel = null) {
     const games = getMabarGames();
     const sig = games.map((g) => `${g.id}\u0000${g.title}`).join("\u0001");
     const html = games
@@ -2570,7 +2537,7 @@
       .join("");
 
     ["mabarInitGameSelect", "mabarGameSelect"].forEach((id) => {
-      const sel = document.getElementById(id);
+      const sel = (panel && panel.querySelector(`#${id}`)) || document.getElementById(id);
       if (!sel) return;
       const isFocused = document.activeElement === sel;
       const prev = sel.value;
@@ -2596,39 +2563,43 @@
     });
   }
 
-  function renderMabarGamePreview(room) {
-    const box = document.getElementById("mabarGamePreview");
+  function renderMabarGamePreview(room, panel = null) {
+    const box = (panel && panel.querySelector("#mabarGamePreview")) || document.getElementById("mabarGamePreview");
     if (!box || !room) return;
-    const game = resolveRoomGame(room);
-    if (!game) {
+    try {
+      const game = resolveRoomGame(room);
+      if (!game) {
+        box.innerHTML = `
+          <div class="kdr-game-preview-info">
+            <div class="kdr-game-preview-kicker">Game Dipilih</div>
+            <div class="kdr-game-preview-title">Menunggu pilihan Host...</div>
+            <div class="kdr-game-preview-meta">Pilih game multiplayer dari dropdown di bawah.</div>
+          </div>
+        `;
+        return;
+      }
+      const thumb = getOverlayThumb(game);
+      const kicker = room.status === "playing" ? "SEDANG DIMAINKAN" : "GAME SIAP DIMULAI";
       box.innerHTML = `
+        <img src="${escapeAttr(thumb)}" alt="${escapeAttr(game.title)}" referrerpolicy="no-referrer" />
         <div class="kdr-game-preview-info">
-          <div class="kdr-game-preview-kicker">Game Dipilih</div>
-          <div class="kdr-game-preview-title">Menunggu pilihan Host...</div>
-          <div class="kdr-game-preview-meta">Pilih game multiplayer dari dropdown di bawah.</div>
+          <div class="kdr-game-preview-kicker">${escapeHtml(kicker)}</div>
+          <div class="kdr-game-preview-title">${escapeHtml(game.title)}</div>
+          <div class="kdr-game-preview-meta">${escapeHtml(game.meta || "MULTIPLAYER · WEB")}</div>
         </div>
       `;
-      return;
-    }
-    const thumb = getOverlayThumb(game);
-    const kicker = room.status === "playing" ? "SEDANG DIMAINKAN" : "GAME SIAP DIMULAI";
-    box.innerHTML = `
-      <img src="${escapeAttr(thumb)}" alt="${escapeAttr(game.title)}" referrerpolicy="no-referrer" />
-      <div class="kdr-game-preview-info">
-        <div class="kdr-game-preview-kicker">${escapeHtml(kicker)}</div>
-        <div class="kdr-game-preview-title">${escapeHtml(game.title)}</div>
-        <div class="kdr-game-preview-meta">${escapeHtml(game.meta || "MULTIPLAYER · WEB")}</div>
-      </div>
-    `;
-    const img = box.querySelector("img");
-    if (img) {
-      img.addEventListener(
-        "error",
-        () => {
-          img.src = makeFallbackSvg(game.title, game.meta, "overlay");
-        },
-        { once: true }
-      );
+      const img = box.querySelector("img");
+      if (img) {
+        img.addEventListener(
+          "error",
+          () => {
+            img.src = makeFallbackSvg(game.title, game.meta, "overlay");
+          },
+          { once: true }
+        );
+      }
+    } catch {
+      box.innerHTML = `<div class="kdr-game-preview-info"><div class="kdr-game-preview-title">Game Mabar Siap</div></div>`;
     }
   }
 
@@ -2701,7 +2672,7 @@
     setElVisible(entryView, !inRoom, "grid");
     setElVisible(roomView, inRoom, "flex");
 
-    populateMabarGameSelects(mabarNet.room?.gameId || "");
+    populateMabarGameSelects(mabarNet.room?.gameId || "", panel);
     syncInGameRoomBar();
 
     if (!inRoom) return;
@@ -2723,9 +2694,21 @@
     if (gameLabel) gameLabel.textContent = isHost ? "Ganti Game Room (Host)" : "Game Pilihan Host";
     if (gameSel) gameSel.disabled = !isHost;
 
-    renderMabarGamePreview(room);
+    renderMabarGamePreview(room, panel);
 
-    const members = Array.isArray(room.members) ? room.members : [];
+    const rawMembers = Array.isArray(room.members) ? room.members : [];
+    const members = rawMembers.length
+      ? rawMembers
+      : [
+          {
+            clientId: state.clientId,
+            nick: getCurrentNick(isHost ? "Host" : "Player"),
+            isHost,
+            ready: isHost,
+            inGame: Boolean(state.activeGame),
+            joinedAt: Date.now()
+          }
+        ];
     const readyCount = members.filter((m) => m.isHost || m.ready).length;
     if (countEl) countEl.textContent = `${members.length} / ${MAX_MABAR_PLAYERS} Pemain · ${readyCount} Siap`;
 
@@ -2788,19 +2771,23 @@
     }
 
     if (actEl) {
-      if (!mabarNet.activity.length) {
-        actEl.innerHTML = `<div class="kdr-activity-row"><span class="kdr-activity-time">${escapeHtml(formatTimeShort())}</span><span>Room aktif. Bagikan kode ke temanmu.</span></div>`;
-      } else {
-        actEl.innerHTML = mabarNet.activity
-          .map(
-            (ev) => `
-            <div class="kdr-activity-row ${escapeAttr(ev.tone || "info")}">
-              <span class="kdr-activity-time">${escapeHtml(formatTimeShort(ev.ts))}</span>
-              <span>${escapeHtml(ev.text)}</span>
-            </div>
-          `
-          )
-          .join("");
+      try {
+        if (!mabarNet.activity.length) {
+          actEl.innerHTML = `<div class="kdr-activity-row"><span class="kdr-activity-time">${escapeHtml(formatTimeShort())}</span><span>Room aktif. Bagikan kode ke temanmu.</span></div>`;
+        } else {
+          actEl.innerHTML = mabarNet.activity
+            .map(
+              (ev) => `
+              <div class="kdr-activity-row ${escapeAttr(ev.tone || "info")}">
+                <span class="kdr-activity-time">${escapeHtml(formatTimeShort(ev.ts))}</span>
+                <span>${escapeHtml(ev.text)}</span>
+              </div>
+            `
+            )
+            .join("");
+        }
+      } catch {
+        actEl.innerHTML = "";
       }
     }
 
@@ -2829,31 +2816,35 @@
     }
   }
 
+  let mabarInitDone = false;
   function initMabarLobbyHub() {
     ensureMabarHubUi();
     populateMabarGameSelects();
 
-    window.addEventListener("beforeunload", () => {
-      if (mabarNet.role === "host" && mabarNet.connections.size) {
-        for (const conn of mabarNet.connections.values()) {
-          try { if (conn.open) conn.send({ type: "room-closed" }); } catch {}
+    if (!mabarInitDone) {
+      mabarInitDone = true;
+      window.addEventListener("beforeunload", () => {
+        if (mabarNet.role === "host" && mabarNet.connections.size) {
+          for (const conn of mabarNet.connections.values()) {
+            try { if (conn.open) conn.send({ type: "room-closed" }); } catch {}
+          }
+        } else if (mabarNet.role === "guest" && mabarNet.hostConn?.open) {
+          try { mabarNet.hostConn.send({ type: "leave", clientId: state.clientId }); } catch {}
         }
-      } else if (mabarNet.role === "guest" && mabarNet.hostConn?.open) {
-        try { mabarNet.hostConn.send({ type: "leave", clientId: state.clientId }); } catch {}
+      });
+
+      let paramRoom = "";
+      try {
+        const params = new URLSearchParams(window.location.search);
+        paramRoom = sanitizeRoomCode(params.get("room")).replace(/^-+|-+$/g, "");
+      } catch {}
+
+      if (paramRoom) {
+        const joinInp = document.getElementById("mabarJoinCode");
+        if (joinInp) joinInp.value = paramRoom;
+        setMabarNotice(`Kode room ${paramRoom} terdeteksi. Isi nickname lalu klik Gabung Room.`, "ok");
+        setTimeout(() => openMabar(paramRoom), 300);
       }
-    });
-
-    let paramRoom = "";
-    try {
-      const params = new URLSearchParams(window.location.search);
-      paramRoom = sanitizeRoomCode(params.get("room")).replace(/^-+|-+$/g, "");
-    } catch {}
-
-    if (paramRoom) {
-      const joinInp = document.getElementById("mabarJoinCode");
-      if (joinInp) joinInp.value = paramRoom;
-      setMabarNotice(`Kode room ${paramRoom} terdeteksi. Isi nickname lalu klik Gabung Room.`, "ok");
-      setTimeout(() => openMabar(paramRoom), 300);
     }
 
     syncMabarHubUI();
@@ -3874,127 +3865,12 @@
     scrollToElement("#katalog");
   }
 
-  const categoryBar = document.getElementById("categoryBar");
-  if (categoryBar) {
-    categoryBar.addEventListener("click", (e) => {
-      if (suppressNextCardClick) {
-        suppressNextCardClick = false;
-        return;
-      }
-      const btn = e.target.closest(".cat-chip");
-      if (!btn) return;
-      state.viewMode = "catalog";
-      state.category = btn.dataset.cat;
-      applyFilter(true, true);
-      scrollToElement("#katalog");
-    });
+  function bindClick(id, fn) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", fn);
   }
 
-  document.addEventListener("click", (e) => {
-    const ctrlOpt = e.target.closest(".ctrl-switch .ctrl-opt");
-    if (ctrlOpt) {
-      setCtrlMode(ctrlOpt.dataset.ctrl);
-      return;
-    }
-
-    const fav = e.target.closest("[data-fav-id]");
-    if (fav) {
-      e.stopPropagation();
-      toggleFav(fav.dataset.favId, fav);
-      return;
-    }
-
-    const dot = e.target.closest("[data-spot-idx]");
-    if (dot) {
-      renderSpotlight(Number(dot.dataset.spotIdx), true);
-      return;
-    }
-
-    const mCat = e.target.closest("[data-marquee-cat]");
-    if (mCat) {
-      jumpToCategory(mCat.dataset.marqueeCat);
-      return;
-    }
-
-    const fCat = e.target.closest("[data-footer-cat]");
-    if (fCat) {
-      jumpToCategory(fCat.dataset.footerCat);
-      return;
-    }
-
-    const card = e.target.closest("[data-open-id]");
-    if (card) {
-      openGame(card.dataset.openId);
-    }
-  });
-
-  const searchInput = document.getElementById("searchInput");
-  const clearSearch = document.getElementById("clearSearch");
-  const searchKbd = document.getElementById("searchKbd");
-  if (searchInput) {
-    searchInput.addEventListener("input", () => {
-      state.query = searchInput.value;
-      if (clearSearch) clearSearch.classList.toggle("hidden", !state.query);
-      if (searchKbd) searchKbd.classList.toggle("hidden", Boolean(state.query));
-      if (state.viewMode !== "catalog" && state.query) state.viewMode = "catalog";
-      clearSearchDebounce();
-      searchDebounceTimer = setTimeout(() => {
-        searchDebounceTimer = null;
-        applyFilter(true, false);
-      }, 160);
-    });
-    searchInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        clearSearchDebounce();
-        applyFilter(true, false);
-      }
-    });
-  }
-  if (clearSearch) {
-    clearSearch.addEventListener("click", () => {
-      clearSearchDebounce();
-      if (searchInput) searchInput.value = "";
-      state.query = "";
-      clearSearch.classList.add("hidden");
-      if (searchKbd) searchKbd.classList.remove("hidden");
-      applyFilter(true, true);
-    });
-  }
-
-  document.addEventListener("keydown", (e) => {
-    const playModal = document.getElementById("playModal");
-    const mabarModal = document.getElementById("mabarModal");
-    const playHidden = !playModal || playModal.classList.contains("hidden");
-    const mabarHidden = !mabarModal || mabarModal.classList.contains("hidden");
-    const activeTag = document.activeElement?.tagName;
-    const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
-
-    if (e.key === "/" && !isTyping && playHidden && mabarHidden) {
-      e.preventDefault();
-      if (searchInput) searchInput.focus();
-    } else if (e.key === "Escape") {
-      if (!mabarHidden) closeMabar();
-      else if (!playHidden) closeModal();
-    }
-  });
-
-  const sortSelect = document.getElementById("sortSelect");
-  if (sortSelect) {
-    sortSelect.addEventListener("change", (e) => {
-      state.sort = e.target.value;
-      applyFilter(true, true);
-    });
-  }
-
-  const btnLoadMore = document.getElementById("btnLoadMore");
-  if (btnLoadMore) {
-    btnLoadMore.addEventListener("click", () => {
-      state.visibleCount += PAGE_SIZE;
-      renderGrid(true);
-    });
-  }
-
-  const goHome = (e) => {
+  function goHome(e) {
     if (e) e.preventDefault();
     clearSearchDebounce();
     state.category = "all";
@@ -4005,127 +3881,250 @@
     if (searchKbd) searchKbd.classList.remove("hidden");
     applyFilter(true, true);
     scrollToTopSmooth();
-  };
-
-  const bindClick = (id, fn) => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener("click", fn);
-  };
-
-  bindClick("btnResetFilter", goHome);
-  bindClick("logoHome", goHome);
-  bindClick("footerLogo", goHome);
-  bindClick("btnBackTop", scrollToTopSmooth);
-
-  bindClick("btnFavorites", () => {
-    state.viewMode = state.viewMode === "favorites" ? "catalog" : "favorites";
-    applyFilter(true, true);
-    scrollToElement("#katalog");
-  });
-  bindClick("btnHistory", () => {
-    state.viewMode = state.viewMode === "history" ? "catalog" : "history";
-    applyFilter(true, true);
-    scrollToElement("#katalog");
-  });
-  bindClick("btnRandom", () => {
-    const pool = state.filtered.length ? state.filtered : state.allGames;
-    if (!pool.length) return;
-    openGame(pool[Math.floor(Math.random() * pool.length)].id);
-  });
-
-  bindClick("btnHeroPlay", () => {
-    const list = getSpotlightPool();
-    const target = list[state.spotlightIdx % list.length];
-    if (target) openGame(target.id);
-  });
-  bindClick("btnHeroCatalog", (e) => {
-    e.preventDefault();
-    scrollToElement("#katalog");
-  });
-  bindClick("btnHeroMabar", () => openMabar());
-  bindClick("spotPrev", () => renderSpotlight(state.spotlightIdx - 1, true));
-  bindClick("spotNext", () => renderSpotlight(state.spotlightIdx + 1, true));
-
-  const syncFxBtn = () => {
-    const lite = document.body.classList.contains("lite");
-    const fxLabel = document.getElementById("fxLabel");
-    if (fxLabel) fxLabel.textContent = lite ? "Lite FX" : "FX On";
-  };
-  try {
-    if (localStorage.getItem(STORAGE_LITE) === "1") document.body.classList.add("lite");
-  } catch {}
-  syncFxBtn();
-
-  bindClick("btnVisual", () => {
-    document.body.classList.toggle("lite");
-    const lite = document.body.classList.contains("lite");
-    try { localStorage.setItem(STORAGE_LITE, lite ? "1" : "0"); } catch {}
-    syncFxBtn();
-    if (lite) {
-      if (state.marqueeTween) {
-        state.marqueeTween.kill();
-        state.marqueeTween = null;
-      }
-      destroyLenis();
-      document.body.classList.remove("css-marquee");
-    } else {
-      initScrollAndAnimations();
-    }
-  });
-
-  bindClick("btnMabar", () => openMabar());
-  bindClick("btnCloseMabar", closeMabar);
-  bindClick("mabarBackdrop", closeMabar);
-
-  bindClick("btnCopyRoom", () => {
-    const code = mabarNet.roomCode || sanitizeRoomCode(document.getElementById("roomCode")?.value || "");
-    if (!code) return;
-    copyMabarText(buildRoomInviteUrl(code, mabarNet.room?.gameId || ""), "Link invite room tersalin!");
-  });
-
-  bindClick("btnFilterMabar", () => {
-    closeMabar();
-    jumpToCategory("mabar");
-  });
-
-  bindClick("btnModalClose", () => closeModal(false));
-  bindClick("playBackdrop", () => closeModal(false));
-  bindClick("btnModalReload", () => {
-    const frameBox = document.getElementById("frameBox");
-    if (state.activeGame) mountGameIframe(frameBox, buildGameFrameUrl(state.activeGame), !state.activeGame.isOriginal);
-  });
-  bindClick("btnModalFav", () => {
-    if (state.activeGame) toggleFav(state.activeGame.id);
-  });
-  bindClick("btnModalTheater", (e) => {
-    const modal = document.getElementById("playModal");
-    if (!modal) return;
-    modal.classList.toggle("is-theater");
-    e.currentTarget.classList.toggle("active", modal.classList.contains("is-theater"));
-  });
-  bindClick("btnModalFull", () => {
-    const box = document.getElementById("frameBox");
-    if (box && box.requestFullscreen) box.requestFullscreen().catch(() => {});
-  });
-
-  if (window.location.protocol === "file:") {
-    const fileWarn = document.getElementById("fileWarn");
-    if (fileWarn) fileWarn.classList.remove("hidden");
   }
 
-  ensureUiUpgradeStyle();
-  ensureUpgradedBackground();
-  tagResponsiveWrappers();
-  syncCtrlButtons();
-  setupCategoryDragScroll();
-  initMabarLobbyHub();
-  renderSpotlight(0, false);
-  startSpotlightAuto();
-  loadCatalog();
+  let bootstrapped = false;
+  function bootstrap() {
+    if (bootstrapped) return;
+    bootstrapped = true;
+
+    const categoryBar = document.getElementById("categoryBar");
+    if (categoryBar) {
+      categoryBar.addEventListener("click", (e) => {
+        if (suppressNextCardClick) {
+          suppressNextCardClick = false;
+          return;
+        }
+        const btn = e.target.closest(".cat-chip");
+        if (!btn) return;
+        state.viewMode = "catalog";
+        state.category = btn.dataset.cat;
+        applyFilter(true, true);
+        scrollToElement("#katalog");
+      });
+    }
+
+    document.addEventListener("click", (e) => {
+      const ctrlOpt = e.target.closest(".ctrl-switch .ctrl-opt");
+      if (ctrlOpt) {
+        setCtrlMode(ctrlOpt.dataset.ctrl);
+        return;
+      }
+
+      const fav = e.target.closest("[data-fav-id]");
+      if (fav) {
+        e.stopPropagation();
+        toggleFav(fav.dataset.favId, fav);
+        return;
+      }
+
+      const dot = e.target.closest("[data-spot-idx]");
+      if (dot) {
+        renderSpotlight(Number(dot.dataset.spotIdx), true);
+        return;
+      }
+
+      const mCat = e.target.closest("[data-marquee-cat]");
+      if (mCat) {
+        jumpToCategory(mCat.dataset.marqueeCat);
+        return;
+      }
+
+      const fCat = e.target.closest("[data-footer-cat]");
+      if (fCat) {
+        jumpToCategory(fCat.dataset.footerCat);
+        return;
+      }
+
+      const card = e.target.closest("[data-open-id]");
+      if (card) {
+        openGame(card.dataset.openId);
+      }
+    });
+
+    searchInput = document.getElementById("searchInput");
+    clearSearch = document.getElementById("clearSearch");
+    searchKbd = document.getElementById("searchKbd");
+
+    if (searchInput) {
+      searchInput.addEventListener("input", () => {
+        state.query = searchInput.value;
+        if (clearSearch) clearSearch.classList.toggle("hidden", !state.query);
+        if (searchKbd) searchKbd.classList.toggle("hidden", Boolean(state.query));
+        if (state.viewMode !== "catalog" && state.query) state.viewMode = "catalog";
+        clearSearchDebounce();
+        searchDebounceTimer = setTimeout(() => {
+          searchDebounceTimer = null;
+          applyFilter(true, false);
+        }, 160);
+      });
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          clearSearchDebounce();
+          applyFilter(true, false);
+        }
+      });
+    }
+    if (clearSearch) {
+      clearSearch.addEventListener("click", () => {
+        clearSearchDebounce();
+        if (searchInput) searchInput.value = "";
+        state.query = "";
+        clearSearch.classList.add("hidden");
+        if (searchKbd) searchKbd.classList.remove("hidden");
+        applyFilter(true, true);
+      });
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const playModal = document.getElementById("playModal");
+      const mabarModal = document.getElementById("mabarModal");
+      const playHidden = !playModal || playModal.classList.contains("hidden");
+      const mabarHidden = !mabarModal || mabarModal.classList.contains("hidden");
+      const activeTag = document.activeElement?.tagName;
+      const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
+
+      if (e.key === "/" && !isTyping && playHidden && mabarHidden) {
+        e.preventDefault();
+        if (searchInput) searchInput.focus();
+      } else if (e.key === "Escape") {
+        if (!mabarHidden) closeMabar();
+        else if (!playHidden) closeModal();
+      }
+    });
+
+    const sortSelect = document.getElementById("sortSelect");
+    if (sortSelect) {
+      sortSelect.addEventListener("change", (e) => {
+        state.sort = e.target.value;
+        applyFilter(true, true);
+      });
+    }
+
+    const btnLoadMore = document.getElementById("btnLoadMore");
+    if (btnLoadMore) {
+      btnLoadMore.addEventListener("click", () => {
+        state.visibleCount += PAGE_SIZE;
+        renderGrid(true);
+      });
+    }
+
+    bindClick("btnResetFilter", goHome);
+    bindClick("logoHome", goHome);
+    bindClick("footerLogo", goHome);
+    bindClick("btnBackTop", scrollToTopSmooth);
+
+    bindClick("btnFavorites", () => {
+      state.viewMode = state.viewMode === "favorites" ? "catalog" : "favorites";
+      applyFilter(true, true);
+      scrollToElement("#katalog");
+    });
+    bindClick("btnHistory", () => {
+      state.viewMode = state.viewMode === "history" ? "catalog" : "history";
+      applyFilter(true, true);
+      scrollToElement("#katalog");
+    });
+    bindClick("btnRandom", () => {
+      const pool = state.filtered.length ? state.filtered : state.allGames;
+      if (!pool.length) return;
+      openGame(pool[Math.floor(Math.random() * pool.length)].id);
+    });
+
+    bindClick("btnHeroPlay", () => {
+      const list = getSpotlightPool();
+      const target = list[state.spotlightIdx % list.length];
+      if (target) openGame(target.id);
+    });
+    bindClick("btnHeroCatalog", (e) => {
+      e.preventDefault();
+      scrollToElement("#katalog");
+    });
+    bindClick("btnHeroMabar", () => openMabar());
+    bindClick("spotPrev", () => renderSpotlight(state.spotlightIdx - 1, true));
+    bindClick("spotNext", () => renderSpotlight(state.spotlightIdx + 1, true));
+
+    const syncFxBtn = () => {
+      const lite = document.body.classList.contains("lite");
+      const fxLabel = document.getElementById("fxLabel");
+      if (fxLabel) fxLabel.textContent = lite ? "Lite FX" : "FX On";
+    };
+    try {
+      if (localStorage.getItem(STORAGE_LITE) === "1") document.body.classList.add("lite");
+    } catch {}
+    syncFxBtn();
+
+    bindClick("btnVisual", () => {
+      document.body.classList.toggle("lite");
+      const lite = document.body.classList.contains("lite");
+      try { localStorage.setItem(STORAGE_LITE, lite ? "1" : "0"); } catch {}
+      syncFxBtn();
+      if (lite) {
+        if (state.marqueeTween) {
+          state.marqueeTween.kill();
+          state.marqueeTween = null;
+        }
+        destroyLenis();
+        document.body.classList.remove("css-marquee");
+      } else {
+        initScrollAndAnimations();
+      }
+    });
+
+    bindClick("btnMabar", () => openMabar());
+    bindClick("btnCloseMabar", closeMabar);
+    bindClick("mabarBackdrop", closeMabar);
+
+    bindClick("btnCopyRoom", () => {
+      const code = mabarNet.roomCode || sanitizeRoomCode(document.getElementById("roomCode")?.value || "");
+      if (!code) return;
+      copyMabarText(buildRoomInviteUrl(code, mabarNet.room?.gameId || ""), "Link invite room tersalin!");
+    });
+
+    bindClick("btnFilterMabar", () => {
+      closeMabar();
+      jumpToCategory("mabar");
+    });
+
+    bindClick("btnModalClose", () => closeModal(false));
+    bindClick("playBackdrop", () => closeModal(false));
+    bindClick("btnModalReload", () => {
+      const frameBox = document.getElementById("frameBox");
+      if (state.activeGame) mountGameIframe(frameBox, buildGameFrameUrl(state.activeGame), !state.activeGame.isOriginal);
+    });
+    bindClick("btnModalFav", () => {
+      if (state.activeGame) toggleFav(state.activeGame.id);
+    });
+    bindClick("btnModalTheater", (e) => {
+      const modal = document.getElementById("playModal");
+      if (!modal) return;
+      modal.classList.toggle("is-theater");
+      e.currentTarget.classList.toggle("active", modal.classList.contains("is-theater"));
+    });
+    bindClick("btnModalFull", () => {
+      const box = document.getElementById("frameBox");
+      if (box && box.requestFullscreen) box.requestFullscreen().catch(() => {});
+    });
+
+    if (window.location.protocol === "file:") {
+      const fileWarn = document.getElementById("fileWarn");
+      if (fileWarn) fileWarn.classList.remove("hidden");
+    }
+
+    ensureUiUpgradeStyle();
+    ensureUpgradedBackground();
+    tagResponsiveWrappers();
+    syncCtrlButtons();
+    setupCategoryDragScroll();
+    initMabarLobbyHub();
+    renderSpotlight(0, false);
+    startSpotlightAuto();
+    loadCatalog();
+    initScrollAndAnimations();
+  }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initScrollAndAnimations);
+    document.addEventListener("DOMContentLoaded", bootstrap, { once: true });
   } else {
-    initScrollAndAnimations();
+    bootstrap();
   }
 })();
