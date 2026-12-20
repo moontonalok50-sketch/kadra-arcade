@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const CACHE_VER = "20261220t";
+  const CACHE_VER = "20261220u";
   const PAGE_SIZE = 40;
   const MAX_MABAR_PLAYERS = 16;
   const MABAR_HUB_VER = "3";
@@ -265,10 +265,6 @@
   let clearSearch = null;
   let searchKbd = null;
 
-  /* =========================================================
-     BACKGROUND, LIQUID GLASS & RESPONSIVE
-     ========================================================= */
-
   function ensureUiUpgradeStyle() {
     if (document.getElementById("kadraUiUpgradeStyle")) return;
     const style = document.createElement("style");
@@ -280,10 +276,6 @@
       html { background-color: #05070a !important; max-width: 100%; overflow-x: clip; scrollbar-width: thin; scrollbar-color: rgba(200,255,46,0.34) #070a0f; }
       body { background: transparent !important; max-width: 100%; min-height: 100dvh; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
       *, *::before, *::after { box-sizing: border-box; }
-      ::-webkit-scrollbar { width: 8px; height: 8px; }
-      ::-webkit-scrollbar-track { background: #06090e; }
-      ::-webkit-scrollbar-thumb { background: rgba(200,255,46,0.28); border-radius: 999px; border: 2px solid #06090e; }
-      ::-webkit-scrollbar-thumb:hover { background: rgba(200,255,46,0.52); }
       #kadraBgLayer {
         position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
         background:
@@ -305,8 +297,6 @@
       #kadraBgLayer .kdr-bg-orb-3 { width: clamp(260px,40vw,620px); height: clamp(260px,40vw,620px); bottom: -16%; left: 22%; background: radial-gradient(circle, rgba(99,102,241,0.14) 0%, rgba(16,185,129,0.11) 50%, transparent 74%); animation: kdrAuroraDriftA 25s ease-in-out infinite reverse; }
       #kadraBgLayer .kdr-bg-beam { position: absolute; top: -18%; left: -10%; width: 120%; height: clamp(200px,30vh,360px); background: linear-gradient(90deg, transparent 0%, rgba(200,255,46,0.05) 36%, rgba(56,189,248,0.07) 58%, transparent 100%); filter: blur(42px); animation: kdrBeamSweep 16s ease-in-out infinite; }
       #kadraBgLayer .kdr-bg-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 88% 82% at 50% 45%, transparent 45%, rgba(2,4,7,0.62) 100%); }
-      .orb-a, .orb-b { opacity: 0.24 !important; }
-      body.lite #kadraBgLayer .kdr-bg-orb, body.lite #kadraBgLayer .kdr-bg-beam { animation: none !important; }
       #topbar { background: rgba(8,12,18,0.58) !important; backdrop-filter: blur(18px) saturate(145%); -webkit-backdrop-filter: blur(18px) saturate(145%); border-bottom: 1px solid rgba(255,255,255,0.07) !important; max-width: 100%; }
       #topbar.is-scrolled { background: rgba(6,9,14,0.82) !important; border-bottom-color: rgba(200,255,46,0.16) !important; box-shadow: 0 12px 32px rgba(0,0,0,0.42); }
       #spotlightCard { position: relative; overflow: hidden !important; border-radius: 22px !important; border: 1px solid rgba(255,255,255,0.14) !important; background: rgba(10,14,20,0.72) !important; box-shadow: 0 24px 60px rgba(0,0,0,0.52) !important; }
@@ -318,7 +308,6 @@
       .card-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .cat-chip { background: rgba(255,255,255,0.055); border: 1px solid rgba(255,255,255,0.11); }
       .cat-chip.active { box-shadow: 0 0 22px rgba(200,255,46,0.22); }
-      #btnHeroMabar { display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 18px !important; border-radius: 999px !important; border: 1px solid rgba(200,255,46,0.34) !important; background: rgba(200,255,46,0.08) !important; color: #dcff70 !important; font-weight: 700; text-decoration: none; }
       @media (min-width: 1024px) {
         #heroSection:not(.hidden), #featuredSection:not(.hidden), #katalog { max-width: min(1440px,100%); margin-inline: auto; padding-inline: clamp(20px,3vw,40px); }
         #gameGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)) !important; gap: 18px !important; }
@@ -358,21 +347,20 @@
 
   function tagResponsiveWrappers() {
     const topbar = document.getElementById("topbar");
-    if (topbar) {
-      const actionNodes = [document.getElementById("btnMabar"), document.getElementById("btnFavorites"), document.getElementById("btnHistory"), document.getElementById("btnRandom")].filter(Boolean);
-      if (actionNodes.length >= 2) {
-        let cur = actionNodes[0].parentElement;
-        while (cur && cur !== topbar) {
-          if (actionNodes.every((n) => cur.contains(n))) {
-            if (!cur.querySelector("#searchInput") && !cur.querySelector("#logoHome")) cur.classList.add("kdr-topbar-actions");
-            break;
-          }
-          cur = cur.parentElement;
+    if (!topbar) return;
+    const actionNodes = [document.getElementById("btnMabar"), document.getElementById("btnFavorites"), document.getElementById("btnHistory"), document.getElementById("btnRandom")].filter(Boolean);
+    if (actionNodes.length >= 2) {
+      let cur = actionNodes[0].parentElement;
+      while (cur && cur !== topbar) {
+        if (actionNodes.every((n) => cur.contains(n))) {
+          if (!cur.querySelector("#searchInput") && !cur.querySelector("#logoHome")) cur.classList.add("kdr-topbar-actions");
+          break;
         }
+        cur = cur.parentElement;
       }
-      const sEl = document.getElementById("searchInput");
-      if (sEl && sEl.parentElement && sEl.parentElement !== topbar) sEl.parentElement.classList.add("kdr-topbar-search");
     }
+    const sEl = document.getElementById("searchInput");
+    if (sEl && sEl.parentElement && sEl.parentElement !== topbar) sEl.parentElement.classList.add("kdr-topbar-search");
   }
 
   function ensureScrollbarHiddenStyle() {
@@ -410,10 +398,6 @@
     bar.addEventListener("mouseleave", endDrag);
   }
 
-  /* =========================================================
-     MABAR ONLINE LOBBY ROOM (WebRTC via PeerJS 1.5.5)
-     ========================================================= */
-
   function sanitizeRoomCode(raw) { return String(raw || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 14); }
   function roomCodeToPeerId(code) { const clean = sanitizeRoomCode(code).replace(/^-+|-+$/g, ""); return clean ? `kadra-mabar-${clean}` : ""; }
   function generateRoomCode() { const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = ""; for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)]; return `KDR-${s}`; }
@@ -442,8 +426,7 @@
 
   function getMabarGames() {
     const list = state.allGames.filter((g) => matchesCategory(g, "mabar"));
-    if (list.length) return list;
-    return CURATED_GAMES.filter((g) => (g.genres || []).includes("mabar"));
+    return list.length ? list : CURATED_GAMES.filter((g) => (g.genres || []).includes("mabar"));
   }
 
   function findGameById(gameId) {
@@ -900,18 +883,31 @@
   function ensureInGameRoomBar() {
     const shell = document.getElementById("modalShell");
     const frameBox = document.getElementById("frameBox");
-    if (!shell || !frameBox) return null;
+    const parent = (frameBox && frameBox.parentNode) || shell;
+    if (!parent) return null;
+
     let bar = document.getElementById("mabarInGameBar");
     if (!bar) {
       bar = document.createElement("div");
       bar.id = "mabarInGameBar";
       bar.className = "kdr-ingame-bar hidden";
       bar.innerHTML = `<div class="kdr-ingame-left"><span class="kdr-conn-dot online"></span><span id="mabarInGameText">Room Online</span></div><div class="kdr-ingame-actions"><button type="button" id="btnInGameLobby" class="kdr-mabar-btn compact">Lobi Room</button><button type="button" id="btnInGameRecall" class="kdr-mabar-btn compact primary kdr-mabar-hidden">Panggil ke Lobi</button></div>`;
-      shell.insertBefore(bar, frameBox);
       bar.addEventListener("click", (e) => {
         if (e.target.closest("#btnInGameLobby")) openMabar();
         else if (e.target.closest("#btnInGameRecall")) callRoomBackToLobby();
       });
+    }
+
+    try {
+      if (frameBox && frameBox.parentNode === parent) {
+        if (bar.parentNode !== parent || bar.nextElementSibling !== frameBox) {
+          parent.insertBefore(bar, frameBox);
+        }
+      } else if (bar.parentNode !== parent) {
+        parent.prepend(bar);
+      }
+    } catch {
+      if (bar.parentNode !== parent) parent.appendChild(bar);
     }
     return bar;
   }
@@ -1029,8 +1025,6 @@
     const host = getMabarModalCard(modal);
     if (host && host !== modal) host.classList.add("kdr-mabar-modal-card");
     hideLegacyRoomRow(host);
-    const oldStyle = document.getElementById("kadraMabarFixStyle");
-    if (oldStyle) oldStyle.remove();
     if (!document.getElementById("kadraMabarFixStyleV3")) {
       const style = document.createElement("style");
       style.id = "kadraMabarFixStyleV3";
@@ -1146,7 +1140,7 @@
             <button type="button" id="btnMabarLeave" class="kdr-mabar-btn danger">Tutup Room</button>
           </div>
         </div>
-        <p class="kdr-mabar-hint">Sinkronisasi room lintas HP/laptop aktif lewat WebRTC (PeerJS) · <b>v${CACHE_VER}</b>. Saat Host menekan <b>Mulai Game Bersama</b>, semua anggota otomatis ikut membuka game yang sama.</p>
+        <p class="kdr-mabar-hint">Sinkronisasi room lintas HP/laptop aktif lewat WebRTC (PeerJS) · <b>v${CACHE_VER}</b>.</p>
       `;
     }
     const footerRow = document.getElementById("btnFilterMabar")?.parentElement || document.getElementById("btnCloseMabar")?.parentElement;
@@ -1265,10 +1259,6 @@
     }
     syncMabarHubUI();
   }
-
-  /* =========================================================
-     CATALOG, SPOTLIGHT & ANIMATIONS
-     ========================================================= */
 
   function getLocalDayKey(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
   function getDailySpotlightIndex(len) {
@@ -1483,7 +1473,7 @@
     });
   }
 
-  function renderSpotlight(idx, animate = true) {
+  function renderSpotlight(idx) {
     const list = getSpotlightPool();
     state.spotlightIdx = (idx + list.length) % list.length;
     const item = list[state.spotlightIdx];
@@ -1738,7 +1728,6 @@
     if (bootstrapped) return;
     bootstrapped = true;
 
-    // Render instan dari ORIGINALS + CURATED_GAMES supaya tidak pernah kosong/0 judul
     state.allGames = buildMergedCatalog([], null);
     state.catCounts = computeCategoryCounts();
     state.spotlightIdx = getDailySpotlightIndex(getSpotlightPool().length);
@@ -1754,7 +1743,7 @@
     document.addEventListener("click", (e) => {
       const ctrlOpt = e.target.closest(".ctrl-switch .ctrl-opt"); if (ctrlOpt) { setCtrlMode(ctrlOpt.dataset.ctrl); return; }
       const fav = e.target.closest("[data-fav-id]"); if (fav) { e.stopPropagation(); toggleFav(fav.dataset.favId); return; }
-      const dot = e.target.closest("[data-spot-idx]"); if (dot) { renderSpotlight(Number(dot.dataset.spotIdx), true); return; }
+      const dot = e.target.closest("[data-spot-idx]"); if (dot) { renderSpotlight(Number(dot.dataset.spotIdx)); return; }
       const mCat = e.target.closest("[data-marquee-cat]"); if (mCat) { jumpToCategory(mCat.dataset.marqueeCat); return; }
       const fCat = e.target.closest("[data-footer-cat]"); if (fCat) { jumpToCategory(fCat.dataset.footerCat); return; }
       const card = e.target.closest("[data-open-id]"); if (card) openGame(card.dataset.openId);
@@ -1796,8 +1785,8 @@
     bindClick("btnHeroPlay", () => { const list = getSpotlightPool(); const t = list[state.spotlightIdx % list.length]; if (t) openGame(t.id); });
     bindClick("btnHeroCatalog", (e) => { e.preventDefault(); scrollToElement("#katalog"); });
     bindClick("btnHeroMabar", () => openMabar());
-    bindClick("spotPrev", () => renderSpotlight(state.spotlightIdx - 1, true));
-    bindClick("spotNext", () => renderSpotlight(state.spotlightIdx + 1, true));
+    bindClick("spotPrev", () => renderSpotlight(state.spotlightIdx - 1));
+    bindClick("spotNext", () => renderSpotlight(state.spotlightIdx + 1));
 
     const syncFxBtn = () => { const fx = document.getElementById("fxLabel"); if (fx) fx.textContent = document.body.classList.contains("lite") ? "Lite FX" : "FX On"; };
     try { if (localStorage.getItem(STORAGE_LITE) === "1") document.body.classList.add("lite"); } catch {}
