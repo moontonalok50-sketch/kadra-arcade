@@ -11,15 +11,19 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./style.css?v=20261220d" />
+  <link rel="stylesheet" href="./style.css?v=20261220q" />
 </head>
 <body>
-  <!-- Tactile Grain & Ambient Atmospheric Layers -->
+  <!-- Upgraded Ambient Atmosphere Stage -->
+  <div class="bg-stage" aria-hidden="true">
+    <div class="bg-orb orb-a"></div>
+    <div class="bg-orb orb-b"></div>
+    <div class="bg-orb orb-c"></div>
+    <div class="bg-beam"></div>
+    <div class="bg-grid"></div>
+    <div class="bg-vignette"></div>
+  </div>
   <div class="grain-overlay" aria-hidden="true"></div>
-  <div class="bg-grid" aria-hidden="true"></div>
-  <div class="bg-orb orb-a" aria-hidden="true"></div>
-  <div class="bg-orb orb-b" aria-hidden="true"></div>
-  <div class="bg-orb orb-c" aria-hidden="true"></div>
 
   <!-- Floating Liquid-Glass Topbar -->
   <header class="topbar" id="topbar">
@@ -34,7 +38,7 @@
         <circle cx="11" cy="11" r="7"></circle>
         <path d="m20 20-3.5-3.5"></path>
       </svg>
-      <input id="searchInput" type="search" placeholder="Cari judul, genre, atau open world..." autocomplete="off" />
+      <input id="searchInput" type="search" placeholder="Cari game atau genre..." autocomplete="off" />
       <kbd class="search-kbd" id="searchKbd" aria-hidden="true">/</kbd>
       <button id="clearSearch" class="clear-btn hidden" type="button" aria-label="Hapus pencarian">✕</button>
     </div>
@@ -107,12 +111,12 @@
               <strong id="heroTotalCount">16</strong>
               <span>Judul Siap Main</span>
             </div>
-            <div class="stat-divider"></div>
+            <div class="stat-divider" aria-hidden="true"></div>
             <div class="stat-item">
               <strong>04</strong>
               <span>Game 3D HD Ultra</span>
             </div>
-            <div class="stat-divider"></div>
+            <div class="stat-divider" aria-hidden="true"></div>
             <div class="stat-item">
               <strong>0 MB</strong>
               <span>Wajib Install</span>
@@ -260,7 +264,7 @@
   <!-- Theater Mode Play Modal -->
   <div id="playModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-backdrop" id="playBackdrop"></div>
-    <div class="modal-shell" id="modalShell">
+    <div class="modal-shell" id="modalShell" data-lenis-prevent>
       <div class="modal-bar">
         <div class="modal-info">
           <span class="live-dot small"></span>
@@ -281,30 +285,108 @@
           <button class="m-btn close" type="button" id="btnModalClose">✕ Tutup</button>
         </div>
       </div>
+
       <div class="frame-box" id="frameBox">
         <iframe id="gameFrame" title="Game Player" src="about:blank"
           allow="fullscreen; pointer-lock; autoplay; gamepad; accelerometer; gyroscope; clipboard-write"
           allowfullscreen></iframe>
-              <div class="ext-ctrl-bar hidden" id="extCtrlBar">
-          <span id="extCtrlText">Mode HP aktif — Game eksternal ini memakai kontrol bawaannya.</span>
-          <a class="m-btn" id="extOpenTab" href="#" target="_blank" rel="noopener noreferrer">↗ Buka Full Tab</a>
-        </div>
+      </div>
+
+      <!-- Placed outside #frameBox so replaceChildren() never removes it -->
+      <div class="ext-ctrl-bar hidden" id="extCtrlBar">
+        <span id="extCtrlText">Mode HP aktif — Game eksternal ini memakai kontrol bawaannya.</span>
+        <a class="m-btn" id="extOpenTab" href="#" target="_blank" rel="noopener noreferrer">↗ Buka Full Tab</a>
       </div>
     </div>
   </div>
 
-  <!-- Mabar Room Modal -->
+  <!-- Mabar Online Room Modal (WebRTC / PeerJS) -->
   <div id="mabarModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mabarTitle">
     <div class="modal-backdrop" id="mabarBackdrop"></div>
-    <div class="dialog-card">
-      <span class="section-eyebrow">RUANG MABAR</span>
-      <h3 id="mabarTitle">Buat Kode Room</h3>
-      <p>Bagikan kode singkat ini ke temanmu untuk janjian sesi main bareng, lalu langsung buka daftar game multiplayer.</p>
-      <div class="room-row">
-        <input id="roomCode" type="text" readonly aria-label="Kode room mabar" />
-        <button class="nav-pill volt" type="button" id="btnCopyRoom">Salin</button>
+    <div class="dialog-card mabar-dialog" data-lenis-prevent>
+      <div class="dialog-head">
+        <span class="section-eyebrow">RUANG MABAR</span>
+        <h3 id="mabarTitle">Lobi Mabar Online</h3>
+        <p>Buat room baru sebagai Host atau gabung pakai kode dari teman, lalu mulai game bareng.</p>
       </div>
-      <div class="copy-toast hidden" id="copyToast">✓ Kode room tersalin ke clipboard</div>
+
+      <div id="mabarHubPanel" class="mabar-hub">
+        <div class="kdr-mabar-statusbar">
+          <div class="kdr-conn-wrap">
+            <span id="mabarConnDot" class="kdr-conn-dot"></span>
+            <span id="mabarConnText">Belum di Room</span>
+          </div>
+          <span id="mabarRoleBadge" class="kdr-role-pill">LOBI</span>
+        </div>
+
+        <div id="mabarNotice" class="kdr-mabar-notice">
+          Buat room baru untuk jadi Host, atau masukkan kode room dari teman.
+        </div>
+
+        <label class="kdr-mabar-field">
+          <span>Nickname Kamu</span>
+          <input id="mabarNick" class="kdr-mabar-input" type="text" maxlength="18" placeholder="Contoh: Raka" />
+        </label>
+
+        <div id="mabarEntryView" class="kdr-mabar-entry-grid">
+          <div class="kdr-mabar-card">
+            <div class="kdr-mabar-card-title">Buat Room Baru</div>
+            <label class="kdr-mabar-field">
+              <span>Pilih Game Awal</span>
+              <select id="mabarInitGameSelect" class="kdr-mabar-select"></select>
+            </label>
+            <button type="button" id="btnMabarCreate" class="kdr-mabar-btn primary">Buat Room Online</button>
+          </div>
+
+          <div class="kdr-mabar-card">
+            <div class="kdr-mabar-card-title">Gabung Room Teman</div>
+            <label class="kdr-mabar-field">
+              <span>Kode Room</span>
+              <input id="mabarJoinCode" class="kdr-mabar-input" type="text" maxlength="14" placeholder="KDR-XXXX" />
+            </label>
+            <button type="button" id="btnMabarJoin" class="kdr-mabar-btn">Gabung Room</button>
+          </div>
+        </div>
+
+        <div id="mabarRoomView" class="kdr-mabar-room-view hidden">
+          <div class="kdr-code-banner">
+            <div>
+              <div class="kdr-code-label">Kode Room Aktif</div>
+              <div id="mabarRoomCodeText" class="kdr-code-value">KDR-0000</div>
+            </div>
+            <div class="kdr-code-btns">
+              <button type="button" id="btnMabarCopyCode" class="kdr-mabar-btn compact">Salin Kode</button>
+              <button type="button" id="btnMabarCopyLink" class="kdr-mabar-btn compact primary">Salin Link Invite</button>
+            </div>
+          </div>
+
+          <label class="kdr-mabar-field">
+            <span id="mabarGameLabel">Game yang Dimainkan</span>
+            <select id="mabarGameSelect" class="kdr-mabar-select"></select>
+          </label>
+
+          <div class="kdr-members-box">
+            <div class="kdr-members-head">
+              <span>Anggota Room</span>
+              <span id="mabarMemberCount">0 / 16 Pemain</span>
+            </div>
+            <div id="mabarMemberList" class="kdr-member-list" data-lenis-prevent></div>
+          </div>
+
+          <div class="kdr-mabar-actions">
+            <button type="button" id="btnMabarReady" class="kdr-mabar-btn hidden">Siap Main</button>
+            <button type="button" id="btnMabarJoinRunning" class="kdr-mabar-btn primary hidden">Ikut Masuk Game</button>
+            <button type="button" id="btnMabarPlayGame" class="kdr-mabar-btn primary">Mulai Game Bersama</button>
+            <button type="button" id="btnMabarLeave" class="kdr-mabar-btn danger">Tutup Room</button>
+          </div>
+        </div>
+
+        <p class="kdr-mabar-hint">
+          Sinkronisasi room lintas HP/laptop aktif lewat WebRTC (PeerJS). Di dalam game eksternal, masuk ke server/kode room yang sama di dalam game tersebut.
+        </p>
+      </div>
+
+      <div class="copy-toast hidden" id="copyToast">✓ Tersalin ke clipboard</div>
       <div class="dialog-actions">
         <button class="nav-pill" type="button" id="btnFilterMabar">Lihat Game Mabar</button>
         <button class="nav-pill" type="button" id="btnCloseMabar">Tutup</button>
@@ -328,6 +410,6 @@
     }
   </script>
 
-  <script src="./app.js?v=20261220d" defer></script>
+  <script src="./app.js?v=20261220q" defer></script>
 </body>
 </html>
