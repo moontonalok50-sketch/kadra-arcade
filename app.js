@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const CACHE_VER = "20261220o";
+  const CACHE_VER = "20261220p";
   const PAGE_SIZE = 40;
   const MAX_MABAR_PLAYERS = 16;
   const STORAGE_FAV = "kadra_favorites_v2";
@@ -316,6 +316,574 @@
   let lastAnimatedCount = 0;
   let suppressNextCardClick = false;
   let peerJsLoadPromise = null;
+
+  /* =========================================================
+     UPGRADE BACKGROUND, LIQUID GLASS & RESPONSIVE (HP/WINDOWS)
+     ========================================================= */
+
+  function ensureUiUpgradeStyle() {
+    if (document.getElementById("kadraUiUpgradeStyle")) return;
+    const style = document.createElement("style");
+    style.id = "kadraUiUpgradeStyle";
+    style.textContent = `
+      @keyframes kdrAuroraDriftA {
+        0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+        50% { transform: translate3d(6vw, 4vh, 0) scale(1.08); }
+      }
+      @keyframes kdrAuroraDriftB {
+        0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+        50% { transform: translate3d(-5vw, -5vh, 0) scale(1.1); }
+      }
+      @keyframes kdrBeamSweep {
+        0%, 100% { opacity: 0.42; transform: translate3d(-2%, 0, 0) rotate(-14deg); }
+        50% { opacity: 0.68; transform: translate3d(3%, 2%, 0) rotate(-12deg); }
+      }
+
+      html {
+        background-color: #05070a !important;
+        max-width: 100%;
+        overflow-x: clip;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(200, 255, 46, 0.34) #070a0f;
+      }
+      body {
+        background: transparent !important;
+        max-width: 100%;
+        min-height: 100dvh;
+        overflow-x: clip;
+        -webkit-tap-highlight-color: transparent;
+      }
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+
+      /* Custom sleek scrollbar (Windows / Desktop Chromium) */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #06090e;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(200, 255, 46, 0.28);
+        border-radius: 999px;
+        border: 2px solid #06090e;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(200, 255, 46, 0.52);
+      }
+
+      /* ===== Ambient Upgraded Background Layer ===== */
+      #kadraBgLayer {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        overflow: hidden;
+        background:
+          radial-gradient(ellipse 90% 60% at 50% -10%, rgba(16, 42, 34, 0.65) 0%, transparent 62%),
+          radial-gradient(ellipse 75% 55% at 100% 10%, rgba(14, 38, 60, 0.5) 0%, transparent 60%),
+          linear-gradient(180deg, #070b10 0%, #05070b 52%, #040609 100%);
+      }
+      #kadraBgLayer .kdr-bg-grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+        background-size: clamp(38px, 4.2vw, 58px) clamp(38px, 4.2vw, 58px);
+        -webkit-mask-image: radial-gradient(ellipse 92% 72% at 50% 22%, #000 32%, transparent 96%);
+        mask-image: radial-gradient(ellipse 92% 72% at 50% 22%, #000 32%, transparent 96%);
+        opacity: 0.72;
+      }
+      #kadraBgLayer .kdr-bg-orb {
+        position: absolute;
+        border-radius: 999px;
+        filter: blur(clamp(64px, 8vw, 110px));
+        will-change: transform;
+      }
+      #kadraBgLayer .kdr-bg-orb-1 {
+        width: clamp(280px, 46vw, 680px);
+        height: clamp(280px, 46vw, 680px);
+        top: -12%;
+        left: -14%;
+        background: radial-gradient(circle, rgba(200, 255, 46, 0.22) 0%, rgba(34, 197, 94, 0.14) 48%, transparent 72%);
+        animation: kdrAuroraDriftA 18s ease-in-out infinite;
+      }
+      #kadraBgLayer .kdr-bg-orb-2 {
+        width: clamp(260px, 42vw, 640px);
+        height: clamp(260px, 42vw, 640px);
+        top: 18%;
+        right: -16%;
+        background: radial-gradient(circle, rgba(6, 182, 212, 0.18) 0%, rgba(59, 130, 246, 0.12) 52%, transparent 72%);
+        animation: kdrAuroraDriftB 22s ease-in-out infinite;
+      }
+      #kadraBgLayer .kdr-bg-orb-3 {
+        width: clamp(260px, 40vw, 620px);
+        height: clamp(260px, 40vw, 620px);
+        bottom: -16%;
+        left: 22%;
+        background: radial-gradient(circle, rgba(99, 102, 241, 0.14) 0%, rgba(16, 185, 129, 0.11) 50%, transparent 74%);
+        animation: kdrAuroraDriftA 25s ease-in-out infinite reverse;
+      }
+      #kadraBgLayer .kdr-bg-beam {
+        position: absolute;
+        top: -18%;
+        left: -10%;
+        width: 120%;
+        height: clamp(200px, 30vh, 360px);
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(200, 255, 46, 0.05) 36%,
+          rgba(56, 189, 248, 0.07) 58%,
+          transparent 100%
+        );
+        filter: blur(42px);
+        animation: kdrBeamSweep 16s ease-in-out infinite;
+      }
+      #kadraBgLayer .kdr-bg-noise {
+        position: absolute;
+        inset: 0;
+        opacity: 0.032;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+      #kadraBgLayer .kdr-bg-vignette {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(ellipse 88% 82% at 50% 45%, transparent 45%, rgba(2, 4, 7, 0.62) 100%);
+      }
+
+      /* Tone down old orbs so they blend cleanly */
+      .orb-a, .orb-b {
+        opacity: 0.24 !important;
+      }
+
+      /* Lite FX / reduced motion support */
+      body.lite #kadraBgLayer .kdr-bg-orb,
+      body.lite #kadraBgLayer .kdr-bg-beam {
+        animation: none !important;
+      }
+      body.lite #kadraBgLayer .kdr-bg-orb {
+        filter: blur(40px);
+        opacity: 0.55;
+      }
+      body.lite #kadraBgLayer .kdr-bg-noise {
+        display: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #kadraBgLayer .kdr-bg-orb,
+        #kadraBgLayer .kdr-bg-beam {
+          animation: none !important;
+        }
+      }
+
+      /* ===== Liquid Glass Topbar ===== */
+      #topbar {
+        background: rgba(8, 12, 18, 0.58) !important;
+        backdrop-filter: blur(18px) saturate(145%);
+        -webkit-backdrop-filter: blur(18px) saturate(145%);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+        transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        max-width: 100%;
+      }
+      #topbar.is-scrolled {
+        background: rgba(6, 9, 14, 0.82) !important;
+        border-bottom-color: rgba(200, 255, 46, 0.16) !important;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      }
+      body.lite #topbar {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: rgba(8, 11, 16, 0.94) !important;
+      }
+
+      /* ===== Spotlight & Featured Cards (No double overlapping text!) ===== */
+      #spotlightCard {
+        position: relative;
+        overflow: hidden !important;
+        border-radius: 22px !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        background: rgba(10, 14, 20, 0.72) !important;
+        box-shadow:
+          0 24px 60px rgba(0, 0, 0, 0.52),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+      }
+      #spotImg {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        display: block;
+      }
+      .spotlight-bottom {
+        background: linear-gradient(
+          180deg,
+          rgba(5, 7, 11, 0) 0%,
+          rgba(5, 7, 11, 0.68) 28%,
+          rgba(5, 7, 11, 0.92) 72%,
+          rgba(5, 7, 11, 0.98) 100%
+        ) !important;
+        padding: clamp(28px, 6vw, 48px) clamp(14px, 2.2vw, 22px) clamp(14px, 2.2vw, 20px) !important;
+      }
+      #spotTitle {
+        font-size: clamp(20px, 2.6vw, 30px) !important;
+        line-height: 1.15 !important;
+        letter-spacing: -0.02em;
+        text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7);
+      }
+      #spotMeta {
+        color: #c8ff2e !important;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+      }
+      #spotDesc {
+        color: rgba(244, 245, 247, 0.86) !important;
+        font-size: clamp(12px, 1.3vw, 13.5px) !important;
+        line-height: 1.45;
+      }
+
+      .feat-card {
+        position: relative;
+        overflow: hidden;
+        border-radius: 18px !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        background: rgba(11, 15, 22, 0.76) !important;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
+        transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+      }
+      .feat-card .feat-grad {
+        background: linear-gradient(
+          180deg,
+          rgba(5, 7, 11, 0) 0%,
+          rgba(5, 7, 11, 0.74) 36%,
+          rgba(5, 7, 11, 0.96) 100%
+        ) !important;
+      }
+
+      /* ===== Catalog Cards & Category Chips (Liquid Glass) ===== */
+      .card {
+        border-radius: 16px !important;
+        background: rgba(12, 16, 24, 0.68) !important;
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      }
+      body.lite .card {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: rgba(13, 17, 24, 0.92) !important;
+      }
+      .card-title {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .cat-chip {
+        background: rgba(255, 255, 255, 0.055);
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+      }
+      .cat-chip.active {
+        box-shadow: 0 0 22px rgba(200, 255, 46, 0.22);
+      }
+
+      /* Hero Mabar button polish */
+      #btnHeroMabar {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0 18px !important;
+        border-radius: 999px !important;
+        border: 1px solid rgba(200, 255, 46, 0.34) !important;
+        background: rgba(200, 255, 46, 0.08) !important;
+        color: #dcff70 !important;
+        font-weight: 700;
+        text-decoration: none;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+      }
+      #btnHeroMabar:hover {
+        background: rgba(200, 255, 46, 0.16) !important;
+        border-color: rgba(200, 255, 46, 0.62) !important;
+      }
+
+      /* Desktop hover effects only on non-touch devices */
+      @media (hover: hover) and (pointer: fine) {
+        .card:hover {
+          transform: translateY(-4px);
+          border-color: rgba(200, 255, 46, 0.42) !important;
+          background: rgba(16, 22, 32, 0.84) !important;
+          box-shadow:
+            0 16px 34px rgba(0, 0, 0, 0.45),
+            0 0 0 1px rgba(200, 255, 46, 0.16);
+        }
+        .feat-card:hover {
+          transform: translateY(-4px);
+          border-color: rgba(200, 255, 46, 0.46) !important;
+          box-shadow: 0 22px 48px rgba(0, 0, 0, 0.52);
+        }
+      }
+
+      /* ===== Windows / Wide Desktop Responsive ===== */
+      @media (min-width: 1024px) {
+        #heroSection:not(.hidden),
+        #featuredSection:not(.hidden),
+        #katalog {
+          max-width: min(1440px, 100%);
+          margin-inline: auto;
+          padding-inline: clamp(20px, 3vw, 40px);
+        }
+        #gameGrid {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) !important;
+          gap: 18px !important;
+        }
+        #featuredStrip {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 16px;
+        }
+        #spotlightCard {
+          min-height: 360px;
+        }
+        #playModal:not(.hidden) #modalShell {
+          width: min(1240px, 94vw);
+          max-height: 94vh;
+        }
+        #playModal.is-theater:not(.hidden) #modalShell {
+          width: 98vw;
+          max-height: 96vh;
+        }
+      }
+
+      /* ===== Tablet Responsive ===== */
+      @media (min-width: 560px) and (max-width: 1023px) {
+        #heroSection:not(.hidden),
+        #featuredSection:not(.hidden),
+        #katalog {
+          padding-inline: 20px;
+        }
+        #gameGrid {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)) !important;
+          gap: 14px !important;
+        }
+        #featuredStrip {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+      }
+
+      /* ===== HP / Mobile Responsive (No clipping!) ===== */
+      @media (max-width: 820px) {
+        #topbar {
+          padding-inline: 12px !important;
+          padding-block: 10px !important;
+        }
+        #topbar .kdr-topbar-actions {
+          display: flex !important;
+          flex-wrap: wrap !important;
+          align-items: center !important;
+          justify-content: flex-start !important;
+          gap: 6px !important;
+          width: 100% !important;
+          max-width: 100% !important;
+          overflow: visible !important;
+        }
+        #topbar .kdr-topbar-actions button,
+        #topbar .kdr-topbar-actions .ctrl-switch {
+          flex: 0 0 auto !important;
+          white-space: nowrap !important;
+          max-width: 100%;
+        }
+        #topbar .kdr-topbar-search {
+          width: 100% !important;
+          max-width: 100% !important;
+          flex: 1 1 100% !important;
+          min-width: 0 !important;
+        }
+        #searchInput {
+          font-size: 16px !important;
+          min-height: 42px;
+          width: 100% !important;
+        }
+        #heroSection:not(.hidden) {
+          padding-inline: 14px !important;
+          padding-top: 18px !important;
+          gap: 20px !important;
+        }
+        #heroSection .kdr-hero-cta {
+          display: flex !important;
+          flex-wrap: wrap !important;
+          align-items: center !important;
+          gap: 8px !important;
+          width: 100% !important;
+        }
+        #heroSection .kdr-hero-cta #btnHeroPlay,
+        #heroSection .kdr-hero-cta #btnHeroCatalog {
+          flex: 1 1 140px;
+          justify-content: center;
+          text-align: center;
+        }
+        #heroSection .kdr-hero-cta #btnHeroMabar {
+          flex: 1 1 100%;
+          width: 100%;
+        }
+        #heroSection .kdr-hero-stats {
+          display: grid !important;
+          grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          gap: 10px !important;
+          width: 100% !important;
+          padding-top: 14px !important;
+          border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+        }
+        #spotlightCard {
+          min-height: 235px;
+          aspect-ratio: 16 / 11;
+          width: 100% !important;
+        }
+        #featuredSection:not(.hidden),
+        #katalog {
+          padding-inline: 14px !important;
+        }
+        #featuredStrip {
+          display: flex !important;
+          overflow-x: auto !important;
+          scroll-snap-type: x mandatory;
+          gap: 12px !important;
+          padding-bottom: 4px;
+          scrollbar-width: none;
+        }
+        #featuredStrip::-webkit-scrollbar {
+          display: none;
+        }
+        #featuredStrip .feat-card {
+          flex: 0 0 82% !important;
+          min-width: 240px !important;
+          scroll-snap-align: start;
+        }
+        #playModal:not(.hidden) {
+          padding: 8px !important;
+        }
+        #playModal:not(.hidden) #modalShell {
+          width: 100% !important;
+          max-height: calc(100dvh - 16px) !important;
+          border-radius: 16px !important;
+        }
+        #frameBox {
+          min-height: 54dvh;
+        }
+      }
+
+      @media (max-width: 559px) {
+        #gameGrid {
+          display: grid !important;
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          gap: 10px !important;
+        }
+        #gameGrid .card-body {
+          padding: 9px 10px !important;
+        }
+        #gameGrid .card-title {
+          font-size: 13px !important;
+          line-height: 1.28 !important;
+        }
+        #gameGrid .card-meta {
+          font-size: 10px !important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function ensureUpgradedBackground() {
+    if (document.getElementById("kadraBgLayer")) return;
+    const bg = document.createElement("div");
+    bg.id = "kadraBgLayer";
+    bg.setAttribute("aria-hidden", "true");
+    bg.innerHTML = `
+      <div class="kdr-bg-orb kdr-bg-orb-1"></div>
+      <div class="kdr-bg-orb kdr-bg-orb-2"></div>
+      <div class="kdr-bg-orb kdr-bg-orb-3"></div>
+      <div class="kdr-bg-beam"></div>
+      <div class="kdr-bg-grid"></div>
+      <div class="kdr-bg-noise"></div>
+      <div class="kdr-bg-vignette"></div>
+    `;
+    if (document.body.firstChild) {
+      document.body.insertBefore(bg, document.body.firstChild);
+    } else {
+      document.body.appendChild(bg);
+    }
+  }
+
+  function tagResponsiveWrappers() {
+    const topbar = document.getElementById("topbar");
+    if (topbar) {
+      const actionNodes = [
+        document.getElementById("btnMabar"),
+        document.getElementById("btnFavorites"),
+        document.getElementById("btnHistory"),
+        document.getElementById("btnRandom")
+      ].filter(Boolean);
+
+      if (actionNodes.length >= 2) {
+        let cur = actionNodes[0].parentElement;
+        while (cur && cur !== topbar) {
+          if (actionNodes.every((n) => cur.contains(n))) {
+            if (!cur.querySelector("#searchInput") && !cur.querySelector("#logoHome")) {
+              cur.classList.add("kdr-topbar-actions");
+            }
+            break;
+          }
+          cur = cur.parentElement;
+        }
+      }
+
+      const searchEl = document.getElementById("searchInput");
+      if (searchEl && searchEl.parentElement && searchEl.parentElement !== topbar) {
+        searchEl.parentElement.classList.add("kdr-topbar-search");
+      }
+    }
+
+    const hero = document.getElementById("heroSection");
+    if (hero) {
+      const playBtn = document.getElementById("btnHeroPlay");
+      const catBtn = document.getElementById("btnHeroCatalog");
+      if (playBtn && catBtn) {
+        let cur = playBtn.parentElement;
+        while (cur && cur !== hero) {
+          if (cur.contains(catBtn)) {
+            cur.classList.add("kdr-hero-cta");
+            break;
+          }
+          cur = cur.parentElement;
+        }
+      }
+
+      const totalEl = document.getElementById("heroTotalCount");
+      if (totalEl) {
+        let cur = totalEl.parentElement;
+        while (cur && cur !== hero) {
+          const txt = (cur.textContent || "").toUpperCase();
+          if (txt.includes("JUDUL") && txt.includes("ULTRA") && txt.includes("MB")) {
+            cur.classList.add("kdr-hero-stats");
+            break;
+          }
+          cur = cur.parentElement;
+        }
+      }
+    }
+  }
 
   function ensureScrollbarHiddenStyle() {
     if (document.getElementById("kadraNoScrollbarStyle")) return;
@@ -1157,6 +1725,11 @@
           display: flex !important;
           flex-direction: column !important;
           gap: 12px !important;
+          background: rgba(12, 16, 23, 0.88) !important;
+          border: 1px solid rgba(255, 255, 255, 0.14) !important;
+          backdrop-filter: blur(22px) saturate(140%) !important;
+          -webkit-backdrop-filter: blur(22px) saturate(140%) !important;
+          box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65) !important;
         }
         #mabarModal .kdr-legacy-hidden {
           display: none !important;
@@ -1989,24 +2562,96 @@
     }
   }
 
-  function makeFallbackSvg(title, meta) {
+  function makeMonogram(title) {
+    const words = String(title || "KG")
+      .replace(/[^a-zA-Z0-9\s]/g, "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!words.length) return "KG";
+    if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+
+  function makeFallbackSvg(title, meta, variant = "card") {
     const safeTitle = String(title || "GAME").replace(/[<>&"']/g, "").slice(0, 18).toUpperCase();
     const safeMeta = String(meta || "ARCADE").replace(/[<>&"']/g, "").slice(0, 22).toUpperCase();
     let hash = 0;
     for (let i = 0; i < safeTitle.length; i++) hash = (hash * 31 + safeTitle.charCodeAt(i)) | 0;
     const h1 = Math.abs(hash) % 360;
-    const h2 = (h1 + 52) % 360;
+    const h2 = (h1 + 58) % 360;
+    const h3 = (h1 + 132) % 360;
+
+    if (variant === "overlay") {
+      const mono = makeMonogram(title);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="hsl(${h1},48%,15%)"/>
+            <stop offset="52%" stop-color="hsl(${h2},42%,8%)"/>
+            <stop offset="100%" stop-color="#05070b"/>
+          </linearGradient>
+          <radialGradient id="glow1" cx="76%" cy="24%" r="52%">
+            <stop offset="0%" stop-color="hsl(${h2},88%,56%)" stop-opacity="0.42"/>
+            <stop offset="100%" stop-color="hsl(${h2},88%,56%)" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="glow2" cx="20%" cy="32%" r="48%">
+            <stop offset="0%" stop-color="hsl(${h3},80%,52%)" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="hsl(${h3},80%,52%)" stop-opacity="0"/>
+          </radialGradient>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.065)" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect width="640" height="400" fill="url(#bg)"/>
+        <rect width="640" height="400" fill="url(#grid)"/>
+        <rect width="640" height="400" fill="url(#glow1)"/>
+        <rect width="640" height="400" fill="url(#glow2)"/>
+        <g opacity="0.28" stroke="hsl(${h2},90%,72%)" fill="none">
+          <circle cx="505" cy="108" r="118" stroke-width="1.2"/>
+          <circle cx="505" cy="108" r="82" stroke-width="1" stroke-dasharray="6 8"/>
+          <circle cx="505" cy="108" r="46" stroke-width="1.2"/>
+        </g>
+        <g opacity="0.22" stroke="rgba(255,255,255,0.6)">
+          <line x1="28" y1="158" x2="612" y2="158" stroke-width="0.7" stroke-dasharray="4 10"/>
+        </g>
+        <g transform="translate(320,128)">
+          <rect x="-46" y="-46" width="92" height="92" rx="26" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.22)" stroke-width="1.4"/>
+          <text x="0" y="13" text-anchor="middle" fill="#f4f5f7" font-family="sans-serif" font-size="38" font-weight="900" letter-spacing="-1">${mono}</text>
+        </g>
+        <circle cx="118" cy="86" r="2.5" fill="#c8ff2e" opacity="0.8"/>
+        <circle cx="176" cy="136" r="1.8" fill="#ffffff" opacity="0.5"/>
+        <circle cx="428" cy="72" r="2.2" fill="#38bdf8" opacity="0.7"/>
+        <circle cx="548" cy="188" r="1.8" fill="#ffffff" opacity="0.45"/>
+      </svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250">
-      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="hsl(${h1},50%,18%)"/><stop offset="100%" stop-color="hsl(${h2},62%,9%)"/>
-      </linearGradient></defs>
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="hsl(${h1},50%,18%)"/>
+          <stop offset="100%" stop-color="hsl(${h2},58%,9%)"/>
+        </linearGradient>
+        <pattern id="cg" width="28" height="28" patternUnits="userSpaceOnUse">
+          <path d="M 28 0 L 0 0 0 28" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+        </pattern>
+      </defs>
       <rect width="400" height="250" fill="url(#g)"/>
-      <circle cx="330" cy="52" r="64" fill="hsl(${h2},85%,56%)" opacity="0.16"/>
-      <rect x="20" y="20" width="360" height="210" rx="14" fill="none" stroke="rgba(255,255,255,0.08)"/>
-      <text x="200" y="122" text-anchor="middle" fill="#f4f5f7" font-family="sans-serif" font-size="27" font-weight="800" letter-spacing="-0.5">${safeTitle}</text>
+      <rect width="400" height="250" fill="url(#cg)"/>
+      <circle cx="330" cy="52" r="70" fill="hsl(${h2},88%,56%)" opacity="0.22"/>
+      <circle cx="330" cy="52" r="46" fill="none" stroke="hsl(${h2},88%,72%)" opacity="0.25" stroke-dasharray="4 6"/>
+      <rect x="18" y="18" width="364" height="214" rx="14" fill="none" stroke="rgba(255,255,255,0.09)"/>
+      <text x="200" y="122" text-anchor="middle" fill="#f4f5f7" font-family="sans-serif" font-size="25" font-weight="800" letter-spacing="-0.5">${safeTitle}</text>
       <text x="200" y="152" text-anchor="middle" fill="#c8ff2e" font-family="monospace" font-size="11" font-weight="700" letter-spacing="1.5">${safeMeta}</text>
     </svg>`;
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  function getOverlayThumb(item) {
+    if (!item) return makeFallbackSvg("KADRA", "ARCADE", "overlay");
+    if (isRemoteHttpUrl(item.thumb)) return item.thumb;
+    return makeFallbackSvg(item.title, item.meta, "overlay");
   }
 
   function resolveCuratedThumb(title, url, curatedMap, id = "") {
@@ -2030,10 +2675,10 @@
   function normThumb(raw, title, meta) {
     const t = String(raw || "").trim();
     if (!t || t.startsWith("./data/thumbs/") || t.startsWith("data/thumbs/")) {
-      return makeFallbackSvg(title, meta);
+      return makeFallbackSvg(title, meta, "card");
     }
     if (isRemoteHttpUrl(t) || t.startsWith("data:image/")) return t;
-    return makeFallbackSvg(title, meta);
+    return makeFallbackSvg(title, meta, "card");
   }
 
   function escapeHtml(s) {
@@ -2100,6 +2745,10 @@
   let marqueeHoverBound = false;
 
   function initScrollAndAnimations() {
+    ensureUiUpgradeStyle();
+    ensureUpgradedBackground();
+    tagResponsiveWrappers();
+
     const hasGsap = Boolean(window.gsap);
     const hasScrollTrigger = Boolean(window.ScrollTrigger);
     const hasLenis = Boolean(window.Lenis);
@@ -2329,9 +2978,9 @@
         img.referrerPolicy = "no-referrer";
         img.onerror = () => {
           img.onerror = null;
-          img.src = makeFallbackSvg(item.title, item.meta);
+          img.src = makeFallbackSvg(item.title, item.meta, "overlay");
         };
-        img.src = item.thumb || makeFallbackSvg(item.title, item.meta);
+        img.src = getOverlayThumb(item);
         img.alt = item.title;
       }
       if (indexEl) indexEl.textContent = `${String(state.spotlightIdx + 1).padStart(2, "0")} / ${String(list.length).padStart(2, "0")}`;
@@ -2589,7 +3238,7 @@
           <span class="feat-tag ${g.badgeClass === "openworld" ? "openworld" : ""}">${escapeHtml(g.badge || "HD ULTRA")}</span>
           <span class="feat-num">${String(idx + 1).padStart(2, "0")}</span>
         </div>
-        <img src="${escapeAttr(g.thumb)}" alt="${escapeAttr(g.title)}" loading="eager" referrerpolicy="no-referrer" data-fallback-title="${escapeAttr(g.title)}" data-fallback-meta="${escapeAttr(g.meta)}" />
+        <img src="${escapeAttr(getOverlayThumb(g))}" alt="${escapeAttr(g.title)}" loading="eager" referrerpolicy="no-referrer" data-fallback-title="${escapeAttr(g.title)}" data-fallback-meta="${escapeAttr(g.meta)}" data-fallback-variant="overlay" />
         <div class="feat-grad">
           <h3>${escapeHtml(g.title)}</h3>
           <p>${escapeHtml(g.desc)}</p>
@@ -2636,7 +3285,7 @@
           <div class="thumb-wrap">
             ${g.badge ? `<span class="badge ${g.badgeClass}">${escapeHtml(g.badge)}</span>` : ""}
             <button type="button" class="fav-btn${isFav ? " saved" : ""}" data-fav-id="${g.id}" aria-label="Simpan favorit">${isFav ? "♥" : "♡"}</button>
-            <img src="${escapeAttr(g.thumb)}" alt="${escapeAttr(g.title)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-title="${escapeAttr(g.title)}" data-fallback-meta="${escapeAttr(g.meta)}" />
+            <img src="${escapeAttr(g.thumb)}" alt="${escapeAttr(g.title)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-title="${escapeAttr(g.title)}" data-fallback-meta="${escapeAttr(g.meta)}" data-fallback-variant="card" />
             <div class="play-hover"><span>▶ MAIN</span></div>
           </div>
           <div class="card-body">
@@ -2682,7 +3331,8 @@
         () => {
           if (img.dataset.fellBack) return;
           img.dataset.fellBack = "1";
-          img.src = makeFallbackSvg(img.dataset.fallbackTitle, img.dataset.fallbackMeta);
+          const variant = img.dataset.fallbackVariant || "card";
+          img.src = makeFallbackSvg(img.dataset.fallbackTitle, img.dataset.fallbackMeta, variant);
         },
         { once: true }
       );
@@ -3034,6 +3684,9 @@
     if (fileWarn) fileWarn.classList.remove("hidden");
   }
 
+  ensureUiUpgradeStyle();
+  ensureUpgradedBackground();
+  tagResponsiveWrappers();
   syncCtrlButtons();
   setupCategoryDragScroll();
   initMabarLobbyHub();
