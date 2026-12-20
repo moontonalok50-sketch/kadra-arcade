@@ -1,15 +1,15 @@
 (() => {
   "use strict";
 
-  const CACHE_VER = "20261220m";
+  const CACHE_VER = "20261220n";
   const PAGE_SIZE = 40;
+  const MAX_MABAR_PLAYERS = 16;
   const STORAGE_FAV = "kadra_favorites_v2";
   const STORAGE_HIST = "kadra_history_v2";
   const STORAGE_LITE = "kadra_lite_v2";
   const STORAGE_CTRL = "kadra_ctrl_mode_v3";
   const STORAGE_DAILY_SPOT = "kadra_daily_spotlight_v1";
-  const STORAGE_ROOM = "kadra_mabar_room_v1";
-  const STORAGE_MABAR_ROOMS = "kadra_mabar_rooms_v1";
+  const STORAGE_NICK = "kadra_mabar_nick_v1";
 
   const KADRA_NAMED_ENTITIES = {
     amp: "&",
@@ -286,7 +286,7 @@
     activeGame: null,
     activeRoom: "",
     lastHandledLaunchNonce: "",
-    clientId: "kdr-" + Math.random().toString(36).slice(2, 10),
+    clientId: "kdr-" + Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36).slice(-4),
     spotlightIdx: 0,
     spotlightPaused: false,
     favorites: new Set(readJson(STORAGE_FAV, [])),
@@ -296,10 +296,26 @@
     reduceMotion: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   };
 
+  const mabarNet = {
+    peer: null,
+    hostConn: null,
+    connections: new Map(),
+    peerToClient: new Map(),
+    role: "none",
+    status: "idle",
+    roomCode: "",
+    room: null,
+    notice: "Buat room baru untuk jadi Host, atau masukkan kode room dari teman.",
+    noticeTone: "info",
+    sessionToken: 0,
+    connectTimer: null,
+    nickTimer: null
+  };
+
   let spotlightTimer = null;
   let lastAnimatedCount = 0;
   let suppressNextCardClick = false;
-  let mabarChannel = null;
+  let peerJsLoadPromise = null;
 
   function ensureScrollbarHiddenStyle() {
     if (document.getElementById("kadraNoScrollbarStyle")) return;
@@ -381,11 +397,92 @@
     );
   }
 
+  /* =========================================================
+     MABAR ONLINE LOBBY (WebRTC via PeerJS 1.5.5)
+     ========================================================= */
+
   function sanitizeRoomCode(raw) {
     return String(raw || "")
       .toUpperCase()
       .replace(/[^A-Z0-9-]/g, "")
-      .slice(0, 12);
+      .slice(0, 14);
+  }
+
+  function roomCodeToPeerId(code) {
+    const clean = sanitizeRoomCode(code).replace(/^-+|-+$/g, "");
+    if (!clean) return "";
+    return `kadra-mabar-${clean}`;
+  }
+
+  function generateRoomCode() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let suffix = "";
+    for (let i = 0; i < 4; i++) {
+      suffix += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return `KDR-${suffix}`;
+  }
+
+  function sanitizeNick(raw, fallback = "Player") {
+    const clean = decodeEntitiesFallback(String(raw || ""))
+      .replace(/[\r\n\t]+/g, " ")
+      .trim()
+      .slice(0, 18);
+    return clean || fallback;
+  }
+
+  function getSavedNick() {
+    try {
+      const saved = localStorage.getItem(STORAGE_NICK);
+      return saved ? sanitizeNick(saved, "") : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function saveNick(nick) {
+    try {
+      if (nick) localStorage.setItem(STORAGE_NICK, nick);
+    } catch {}
+  }
+
+  function getCurrentNick(fallback = "Player") {
+    const inp = document.getElementById("mabarNick");
+    const val = sanitizeNick(inp?.value || getSavedNick(), "");
+    const finalNick = val || fallback;
+    if (inp && !inp.value.trim()) inp.value = finalNick;
+    saveNick(finalNick);
+    return finalNick;
+  }
+
+  function getAvatarInitial(nick) {
+    const clean = String(nick || "?").trim();
+    return clean ? clean.charAt(0).toUpperCase() : "?";
+  }
+
+  function getAvatarColor(seedStr) {
+    let hash = 0;
+    const s = String(seedStr || "k");
+    for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0;
+    const hue = Math.abs(hash) % 360;
+    return `hsl(${hue}, 65%, 42%)`;
+  }
+
+  function getMabarGames() {
+    const list = state.allGames.filter((g) => matchesCategory(g, "mabar"));
+    if (list.length) return list;
+    const fallback = CURATED_GAMES.filter((g) => (g.genres || []).includes("mabar"));
+    return fallback.length ? fallback : CURATED_GAMES;
+  }
+
+  function findGameById(gameId) {
+    if (!gameId) return null;
+    return (
+      state.allGames.find((g) => g.id === gameId) ||
+      CURATED_GAMES.find((g) => g.id === gameId) ||
+      ORIGINALS.find((g) => g.id === gameId) ||
+      null
+    );
   }
 
   function buildRoomInviteUrl(code, gameId = "") {
@@ -396,129 +493,584 @@
     return url.toString();
   }
 
-  function setActiveRoom(code, broadcast = true) {
-    const clean = sanitizeRoomCode(code);
-    if (!clean) return;
-    state.activeRoom = clean;
+  function syncUrlRoom(code, gameId = "") {
     try {
-      localStorage.setItem(STORAGE_ROOM, JSON.stringify(clean));
       const url = new URL(window.location.href);
-      url.searchParams.set("room", clean);
+      if (code) {
+        url.searchParams.set("room", code);
+        if (gameId) url.searchParams.set("game", gameId);
+        else url.searchParams.delete("game");
+      } else {
+        url.searchParams.delete("room");
+        url.searchParams.delete("game");
+      }
       window.history.replaceState({}, "", url.toString());
     } catch {}
-
-    const inp = document.getElementById("roomCode");
-    if (inp && inp.value !== clean) inp.value = clean;
-
-    if (broadcast && mabarChannel) {
-      try {
-        mabarChannel.postMessage({
-          type: "room-update",
-          senderId: state.clientId,
-          code: clean,
-          gameId: state.activeGame?.id || ""
-        });
-      } catch {}
-    }
+    const legacyInp = document.getElementById("roomCode");
+    if (legacyInp) legacyInp.value = code || "";
+    state.activeRoom = code || "";
   }
 
-  function handleIncomingRoomSync(room) {
-    if (!room || !room.code) return;
-    const rooms = readMabarRooms();
-    rooms[room.code] = room;
-    writeMabarRooms(rooms);
-    state.activeRoom = room.code;
-    syncMabarHubUI(room.code);
-
-    const nonce = String(room.launchNonce || "");
-    const isFreshLaunch =
-      room.status === "playing" &&
-      nonce &&
-      nonce !== state.lastHandledLaunchNonce &&
-      room.launchedBy !== state.clientId &&
-      Date.now() - Number(room.startedAt || 0) < 2 * 60 * 1000;
-
-    if (isFreshLaunch) {
-      state.lastHandledLaunchNonce = nonce;
-      closeMabar();
-      if (room.gameId) {
-        openGame(room.gameId);
-      } else {
-        jumpToCategory("mabar");
+  function loadPeerJs() {
+    if (typeof window.Peer === "function") return Promise.resolve(window.Peer);
+    if (peerJsLoadPromise) return peerJsLoadPromise;
+    peerJsLoadPromise = new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[data-kadra-peerjs="1"]');
+      if (existing) {
+        existing.addEventListener(
+          "load",
+          () => {
+            if (typeof window.Peer === "function") resolve(window.Peer);
+            else reject(new Error("PeerJS gagal diinisialisasi."));
+          },
+          { once: true }
+        );
+        existing.addEventListener(
+          "error",
+          () => {
+            peerJsLoadPromise = null;
+            reject(new Error("Gagal memuat library PeerJS."));
+          },
+          { once: true }
+        );
+        return;
       }
-    }
-  }
-
-  function initMabarSync() {
-    try {
-      if ("BroadcastChannel" in window) {
-        mabarChannel = new BroadcastChannel("kadra_mabar_sync_v1");
-        mabarChannel.onmessage = (ev) => {
-          const data = ev.data || {};
-          if (data.senderId && data.senderId === state.clientId) return;
-          if (data.type === "room-sync" && data.room) {
-            handleIncomingRoomSync(data.room);
-          } else if (data.type === "game-start" && data.room) {
-            handleIncomingRoomSync({ ...data.room, status: "playing" });
-          } else if (data.type === "room-update" && data.code) {
-            state.activeRoom = sanitizeRoomCode(data.code);
-            const inp = document.getElementById("roomCode");
-            if (inp) inp.value = state.activeRoom;
-            syncMabarHubUI(state.activeRoom);
-          }
-        };
-      }
-    } catch {}
-
-    window.addEventListener("storage", (ev) => {
-      if (ev.key !== STORAGE_MABAR_ROOMS || !ev.newValue) return;
-      try {
-        const rooms = JSON.parse(ev.newValue);
-        const code = state.activeRoom || sanitizeRoomCode(document.getElementById("roomCode")?.value || "");
-        if (code && rooms && rooms[code]) {
-          handleIncomingRoomSync(rooms[code]);
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js";
+      script.async = true;
+      script.dataset.kadraPeerjs = "1";
+      script.onload = () => {
+        if (typeof window.Peer === "function") resolve(window.Peer);
+        else {
+          peerJsLoadPromise = null;
+          reject(new Error("Library PeerJS tidak tersedia."));
         }
+      };
+      script.onerror = () => {
+        peerJsLoadPromise = null;
+        reject(new Error("Tidak dapat terhubung ke CDN PeerJS. Cek koneksi internet."));
+      };
+      document.head.appendChild(script);
+    });
+    return peerJsLoadPromise;
+  }
+
+  function setMabarNotice(message, tone = "info") {
+    mabarNet.notice = String(message || "");
+    mabarNet.noticeTone = tone;
+  }
+
+  function showMabarToast(text) {
+    const toast = document.getElementById("copyToast");
+    if (toast) {
+      toast.textContent = text;
+      toast.classList.remove("hidden");
+      clearTimeout(showMabarToast._t);
+      showMabarToast._t = setTimeout(() => toast.classList.add("hidden"), 2200);
+    }
+    setMabarNotice(text, "ok");
+    syncMabarHubUI();
+  }
+
+  function copyMabarText(text, successMsg = "Tersalin!") {
+    const fallbackCopy = () => {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
       } catch {}
+      ta.remove();
+      showMabarToast(successMsg);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => showMabarToast(successMsg)).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+
+  function sanitizeRoomPayload(rawRoom) {
+    if (!rawRoom || typeof rawRoom !== "object") return null;
+    const code = sanitizeRoomCode(rawRoom.code).replace(/^-+|-+$/g, "");
+    if (!code) return null;
+    const rawMembers = Array.isArray(rawRoom.members) ? rawRoom.members.slice(0, MAX_MABAR_PLAYERS) : [];
+    const seen = new Set();
+    const members = [];
+    for (const m of rawMembers) {
+      if (!m || typeof m !== "object") continue;
+      const cid = String(m.clientId || "").slice(0, 40);
+      if (!cid || seen.has(cid)) continue;
+      seen.add(cid);
+      members.push({
+        clientId: cid,
+        nick: sanitizeNick(m.nick, "Player"),
+        isHost: Boolean(m.isHost || cid === rawRoom.hostClientId),
+        ready: Boolean(m.ready),
+        joinedAt: Number(m.joinedAt || Date.now())
+      });
+    }
+    return {
+      code,
+      gameId: String(rawRoom.gameId || "").slice(0, 80),
+      hostClientId: String(rawRoom.hostClientId || "").slice(0, 40),
+      status: rawRoom.status === "playing" ? "playing" : "lobby",
+      launchNonce: String(rawRoom.launchNonce || "").slice(0, 40),
+      startedAt: Number(rawRoom.startedAt || 0),
+      updatedAt: Number(rawRoom.updatedAt || Date.now()),
+      members
+    };
+  }
+
+  function clearConnectTimer() {
+    if (mabarNet.connectTimer) {
+      clearTimeout(mabarNet.connectTimer);
+      mabarNet.connectTimer = null;
+    }
+  }
+
+  function destroyMabarSession(silent = false, notifyRemote = false) {
+    mabarNet.sessionToken += 1;
+    clearConnectTimer();
+
+    if (notifyRemote) {
+      if (mabarNet.role === "host" && mabarNet.connections.size) {
+        for (const conn of mabarNet.connections.values()) {
+          try {
+            if (conn.open) conn.send({ type: "room-closed" });
+          } catch {}
+        }
+      } else if (mabarNet.role === "guest" && mabarNet.hostConn && mabarNet.hostConn.open) {
+        try {
+          mabarNet.hostConn.send({ type: "leave", clientId: state.clientId });
+        } catch {}
+      }
+    }
+
+    for (const conn of mabarNet.connections.values()) {
+      try {
+        conn.close();
+      } catch {}
+    }
+    mabarNet.connections.clear();
+    mabarNet.peerToClient.clear();
+
+    if (mabarNet.hostConn) {
+      try {
+        mabarNet.hostConn.close();
+      } catch {}
+      mabarNet.hostConn = null;
+    }
+
+    if (mabarNet.peer) {
+      try {
+        mabarNet.peer.destroy();
+      } catch {}
+      mabarNet.peer = null;
+    }
+
+    mabarNet.role = "none";
+    mabarNet.status = "idle";
+    mabarNet.roomCode = "";
+    mabarNet.room = null;
+
+    if (!silent) {
+      syncUrlRoom("", "");
+      setMabarNotice("Kamu sudah keluar dari room. Buat room baru atau gabung kode lain.", "info");
+      syncMabarHubUI();
+    }
+  }
+
+  function broadcastFromHost(type = "room-state", eventText = "") {
+    if (mabarNet.role !== "host" || !mabarNet.room) return;
+    mabarNet.room.updatedAt = Date.now();
+    const payload = {
+      type,
+      room: mabarNet.room,
+      event: eventText || ""
+    };
+    for (const [peerId, conn] of mabarNet.connections.entries()) {
+      if (!conn || !conn.open) continue;
+      try {
+        conn.send(payload);
+      } catch {
+        handleHostPeerDisconnect(peerId);
+      }
+    }
+  }
+
+  function handleHostPeerDisconnect(peerId) {
+    const conn = mabarNet.connections.get(peerId);
+    mabarNet.connections.delete(peerId);
+    const clientId = mabarNet.peerToClient.get(peerId);
+    mabarNet.peerToClient.delete(peerId);
+    if (conn) {
+      try {
+        conn.close();
+      } catch {}
+    }
+    if (!mabarNet.room || !clientId) return;
+    const target = mabarNet.room.members.find((m) => m.clientId === clientId);
+    if (!target || target.isHost) return;
+    mabarNet.room.members = mabarNet.room.members.filter((m) => m.clientId !== clientId);
+    const evText = `${target.nick} keluar dari room.`;
+    setMabarNotice(evText, "info");
+    broadcastFromHost("room-state", evText);
+    syncMabarHubUI();
+  }
+
+  function handleHostIncomingData(conn, msg) {
+    if (!msg || typeof msg !== "object" || mabarNet.role !== "host" || !mabarNet.room) return;
+
+    if (msg.type === "join") {
+      const clientId = String(msg.clientId || "").slice(0, 40);
+      if (!clientId || clientId === state.clientId) return;
+      const nick = sanitizeNick(msg.nick, "Player");
+      const existingIdx = mabarNet.room.members.findIndex((m) => m.clientId === clientId);
+
+      if (existingIdx === -1 && mabarNet.room.members.length >= MAX_MABAR_PLAYERS) {
+        try {
+          conn.send({ type: "room-error", message: `Room sudah penuh (maksimal ${MAX_MABAR_PLAYERS} pemain).` });
+        } catch {}
+        setTimeout(() => {
+          try {
+            conn.close();
+          } catch {}
+        }, 250);
+        return;
+      }
+
+      mabarNet.connections.set(conn.peer, conn);
+      mabarNet.peerToClient.set(conn.peer, clientId);
+
+      if (existingIdx >= 0) {
+        mabarNet.room.members[existingIdx].nick = nick;
+      } else {
+        mabarNet.room.members.push({
+          clientId,
+          nick,
+          isHost: false,
+          ready: false,
+          joinedAt: Date.now()
+        });
+      }
+
+      const evText = `${nick} bergabung ke room.`;
+      setMabarNotice(evText, "ok");
+      broadcastFromHost("room-state", evText);
+      syncMabarHubUI();
+      return;
+    }
+
+    const mappedClientId = mabarNet.peerToClient.get(conn.peer);
+    if (!mappedClientId) return;
+    const member = mabarNet.room.members.find((m) => m.clientId === mappedClientId);
+
+    if (msg.type === "toggle-ready" && member) {
+      member.ready = Boolean(msg.ready);
+      const evText = member.ready ? `${member.nick} sudah SIAP!` : `${member.nick} membatalkan siap.`;
+      setMabarNotice(evText, "info");
+      broadcastFromHost("room-state", evText);
+      syncMabarHubUI();
+    } else if (msg.type === "update-nick" && member) {
+      const nextNick = sanitizeNick(msg.nick, member.nick);
+      if (nextNick && nextNick !== member.nick) {
+        const oldNick = member.nick;
+        member.nick = nextNick;
+        const evText = `${oldNick} ganti nama jadi ${nextNick}.`;
+        setMabarNotice(evText, "info");
+        broadcastFromHost("room-state", evText);
+        syncMabarHubUI();
+      }
+    } else if (msg.type === "leave") {
+      handleHostPeerDisconnect(conn.peer);
+    } else if (msg.type === "ping") {
+      try {
+        conn.send({ type: "pong" });
+      } catch {}
+    }
+  }
+
+  function handleRoomLaunch(room) {
+    if (!room || !room.gameId) return;
+    const nonce = String(room.launchNonce || "");
+    if (nonce && nonce === state.lastHandledLaunchNonce) return;
+    state.lastHandledLaunchNonce = nonce;
+    closeMabar();
+    openGame(room.gameId);
+  }
+
+  async function createOnlineRoom(retry = 0) {
+    const nick = getCurrentNick("Host");
+    const initGameId =
+      document.getElementById("mabarInitGameSelect")?.value ||
+      document.getElementById("mabarGameSelect")?.value ||
+      getMabarGames()[0]?.id ||
+      "";
+    const code = generateRoomCode();
+    const peerId = roomCodeToPeerId(code);
+
+    destroyMabarSession(true, false);
+    const myToken = mabarNet.sessionToken;
+    mabarNet.role = "host";
+    mabarNet.status = "connecting";
+    mabarNet.roomCode = code;
+    setMabarNotice(`Membuat room online ${code}...`, "info");
+    syncMabarHubUI();
+
+    let PeerCtor;
+    try {
+      PeerCtor = await loadPeerJs();
+    } catch (err) {
+      if (mabarNet.sessionToken !== myToken) return;
+      mabarNet.role = "none";
+      mabarNet.status = "error";
+      setMabarNotice(err.message || "Gagal memuat server Mabar.", "err");
+      syncMabarHubUI();
+      return;
+    }
+
+    if (mabarNet.sessionToken !== myToken) return;
+
+    let peer;
+    try {
+      peer = new PeerCtor(peerId);
+    } catch {
+      mabarNet.role = "none";
+      mabarNet.status = "error";
+      setMabarNotice("Browser gagal membuat koneksi WebRTC.", "err");
+      syncMabarHubUI();
+      return;
+    }
+
+    mabarNet.peer = peer;
+    clearConnectTimer();
+    mabarNet.connectTimer = setTimeout(() => {
+      if (mabarNet.sessionToken !== myToken || mabarNet.status === "online") return;
+      destroyMabarSession(true, false);
+      mabarNet.status = "error";
+      setMabarNotice("Timeout menghubungi server signaling PeerJS. Coba lagi.", "err");
+      syncMabarHubUI();
+    }, 12000);
+
+    peer.on("open", () => {
+      if (mabarNet.sessionToken !== myToken) {
+        try {
+          peer.destroy();
+        } catch {}
+        return;
+      }
+      clearConnectTimer();
+      mabarNet.status = "online";
+      mabarNet.room = {
+        code,
+        gameId: initGameId,
+        hostClientId: state.clientId,
+        status: "lobby",
+        launchNonce: "",
+        startedAt: 0,
+        updatedAt: Date.now(),
+        members: [
+          {
+            clientId: state.clientId,
+            nick,
+            isHost: true,
+            ready: true,
+            joinedAt: Date.now()
+          }
+        ]
+      };
+      syncUrlRoom(code, initGameId);
+      setMabarNotice(`Room ${code} aktif! Kirim kode atau link invite ke teman.`, "ok");
+      syncMabarHubUI();
     });
 
-    let initialRoom = "";
-    try {
-      const params = new URLSearchParams(window.location.search);
-      initialRoom = sanitizeRoomCode(params.get("room"));
-    } catch {}
-
-    if (!initialRoom) {
-      initialRoom = sanitizeRoomCode(readJson(STORAGE_ROOM, ""));
-    }
-
-    if (initialRoom) {
-      state.activeRoom = initialRoom;
-      const inp = document.getElementById("roomCode");
-      if (inp) inp.value = initialRoom;
-      if (new URLSearchParams(window.location.search).get("room")) {
-        setTimeout(() => openMabar(initialRoom), 250);
+    peer.on("connection", (conn) => {
+      if (mabarNet.sessionToken !== myToken) {
+        try {
+          conn.close();
+        } catch {}
+        return;
       }
+      conn.on("data", (msg) => handleHostIncomingData(conn, msg));
+      conn.on("close", () => handleHostPeerDisconnect(conn.peer));
+      conn.on("error", () => handleHostPeerDisconnect(conn.peer));
+    });
+
+    peer.on("disconnected", () => {
+      if (mabarNet.sessionToken !== myToken || peer.destroyed) return;
+      setTimeout(() => {
+        if (mabarNet.peer === peer && !peer.destroyed) {
+          try {
+            peer.reconnect();
+          } catch {}
+        }
+      }, 1500);
+    });
+
+    peer.on("error", (err) => {
+      if (mabarNet.sessionToken !== myToken) return;
+      clearConnectTimer();
+      if (err && err.type === "unavailable-id" && retry < 3) {
+        createOnlineRoom(retry + 1);
+        return;
+      }
+      const errType = err?.type || "";
+      destroyMabarSession(true, false);
+      mabarNet.status = "error";
+      setMabarNotice(
+        errType === "network" || errType === "server-error"
+          ? "Gagal terhubung ke server signaling. Cek internet kamu lalu coba lagi."
+          : `Koneksi room gagal (${errType || "error"}). Coba buat room ulang.`,
+        "err"
+      );
+      syncMabarHubUI();
+    });
+  }
+
+  async function joinOnlineRoom(rawCode) {
+    const cleanCode = sanitizeRoomCode(rawCode).replace(/^-+|-+$/g, "");
+    if (!cleanCode) {
+      setMabarNotice("Masukkan kode room teman dulu (contoh: KDR-7X2P).", "err");
+      syncMabarHubUI();
+      document.getElementById("mabarJoinCode")?.focus();
+      return;
     }
-  }
 
-  function readMabarRooms() {
-    const data = readJson(STORAGE_MABAR_ROOMS, {});
-    return data && typeof data === "object" ? data : {};
-  }
+    const hostPeerId = roomCodeToPeerId(cleanCode);
+    const nick = getCurrentNick("Player-" + Math.floor(Math.random() * 90 + 10));
 
-  function writeMabarRooms(rooms) {
-    saveJson(STORAGE_MABAR_ROOMS, rooms);
-  }
+    destroyMabarSession(true, false);
+    const myToken = mabarNet.sessionToken;
+    mabarNet.role = "guest";
+    mabarNet.status = "connecting";
+    mabarNet.roomCode = cleanCode;
+    setMabarNotice(`Menyambungkan ke room ${cleanCode}...`, "info");
+    syncMabarHubUI();
 
-  function getMabarGames() {
-    const list = state.allGames.filter((g) => matchesCategory(g, "mabar"));
-    if (list.length) return list;
-    const fallback = CURATED_GAMES.filter((g) => (g.genres || []).includes("mabar"));
-    return fallback.length ? fallback : CURATED_GAMES;
-  }
+    let PeerCtor;
+    try {
+      PeerCtor = await loadPeerJs();
+    } catch (err) {
+      if (mabarNet.sessionToken !== myToken) return;
+      mabarNet.role = "none";
+      mabarNet.status = "error";
+      setMabarNotice(err.message || "Gagal memuat server Mabar.", "err");
+      syncMabarHubUI();
+      return;
+    }
 
-  function generateRoomCode() {
-    return "KDR-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+    if (mabarNet.sessionToken !== myToken) return;
+
+    let peer;
+    try {
+      peer = new PeerCtor();
+    } catch {
+      mabarNet.role = "none";
+      mabarNet.status = "error";
+      setMabarNotice("Browser gagal membuat koneksi WebRTC.", "err");
+      syncMabarHubUI();
+      return;
+    }
+
+    mabarNet.peer = peer;
+    clearConnectTimer();
+    mabarNet.connectTimer = setTimeout(() => {
+      if (mabarNet.sessionToken !== myToken || mabarNet.status === "online") return;
+      destroyMabarSession(true, false);
+      mabarNet.status = "error";
+      setMabarNotice(`Tidak ada balasan dari room ${cleanCode}. Pastikan host sedang membuka web.`, "err");
+      syncMabarHubUI();
+    }, 12000);
+
+    peer.on("open", () => {
+      if (mabarNet.sessionToken !== myToken) {
+        try {
+          peer.destroy();
+        } catch {}
+        return;
+      }
+      const conn = peer.connect(hostPeerId, { reliable: true });
+      mabarNet.hostConn = conn;
+
+      conn.on("open", () => {
+        if (mabarNet.sessionToken !== myToken) return;
+        try {
+          conn.send({ type: "join", clientId: state.clientId, nick });
+        } catch {}
+      });
+
+      conn.on("data", (msg) => {
+        if (mabarNet.sessionToken !== myToken || !msg || typeof msg !== "object") return;
+        if (msg.type === "room-state" || msg.type === "game-start") {
+          const safeRoom = sanitizeRoomPayload(msg.room);
+          if (!safeRoom) return;
+          clearConnectTimer();
+          mabarNet.status = "online";
+          mabarNet.room = safeRoom;
+          mabarNet.roomCode = safeRoom.code;
+          syncUrlRoom(safeRoom.code, safeRoom.gameId);
+          if (msg.event) setMabarNotice(msg.event, "ok");
+          else if (!mabarNet.notice.includes("bergabung")) setMabarNotice(`Berhasil masuk room ${safeRoom.code}.`, "ok");
+          syncMabarHubUI();
+
+          const isFreshStart =
+            msg.type === "game-start" ||
+            (safeRoom.status === "playing" &&
+              safeRoom.launchNonce &&
+              safeRoom.launchNonce !== state.lastHandledLaunchNonce &&
+              Date.now() - Number(safeRoom.startedAt || 0) < 90 * 1000);
+
+          if (isFreshStart) {
+            handleRoomLaunch(safeRoom);
+          }
+        } else if (msg.type === "room-closed") {
+          destroyMabarSession(true, false);
+          syncUrlRoom("", "");
+          setMabarNotice("Host telah menutup room.", "err");
+          syncMabarHubUI();
+        } else if (msg.type === "room-error") {
+          destroyMabarSession(true, false);
+          setMabarNotice(msg.message || "Gagal masuk ke room.", "err");
+          syncMabarHubUI();
+        }
+      });
+
+      conn.on("close", () => {
+        if (mabarNet.sessionToken !== myToken) return;
+        clearConnectTimer();
+        destroyMabarSession(true, false);
+        mabarNet.status = "error";
+        setMabarNotice("Koneksi ke host terputus.", "err");
+        syncMabarHubUI();
+      });
+
+      conn.on("error", () => {
+        if (mabarNet.sessionToken !== myToken) return;
+        clearConnectTimer();
+        destroyMabarSession(true, false);
+        mabarNet.status = "error";
+        setMabarNotice("Gagal terhubung ke host room.", "err");
+        syncMabarHubUI();
+      });
+    });
+
+    peer.on("error", (err) => {
+      if (mabarNet.sessionToken !== myToken) return;
+      clearConnectTimer();
+      const errType = err?.type || "";
+      destroyMabarSession(true, false);
+      mabarNet.status = "error";
+      if (errType === "peer-unavailable") {
+        setMabarNotice(`Room ${cleanCode} tidak ditemukan atau host belum aktif.`, "err");
+      } else {
+        setMabarNotice(`Gagal bergabung (${errType || "koneksi"}). Pastikan internet aktif.`, "err");
+      }
+      syncMabarHubUI();
+    });
   }
 
   function getMabarModalCard(modal) {
@@ -532,13 +1084,13 @@
     );
   }
 
-  function normalizeRoomRowLayout() {
+  function hideLegacyRoomRow() {
     const roomInput = document.getElementById("roomCode");
-    const copyBtn = document.getElementById("btnCopyRoom");
-    if (!roomInput || !copyBtn) return;
+    if (!roomInput) return;
     const row = roomInput.parentElement;
     if (!row || row.id === "mabarHubPanel") return;
-    row.classList.add("kdr-room-row");
+    if (row.querySelector("#btnCloseMabar, h1, h2, h3, #mabarHubPanel")) return;
+    row.classList.add("kdr-legacy-hidden");
   }
 
   function ensureMabarHubUi() {
@@ -546,7 +1098,7 @@
     if (!modal) return null;
 
     const host = getMabarModalCard(modal);
-    normalizeRoomRowLayout();
+    hideLegacyRoomRow();
     let panel = document.getElementById("mabarHubPanel");
 
     if (!document.getElementById("kadraMabarFixStyle")) {
@@ -568,7 +1120,7 @@
         #mabarModal .modal-box,
         #mabarModal .modal-shell {
           box-sizing: border-box;
-          width: min(760px, 100%);
+          width: min(680px, 100%);
           max-height: calc(100dvh - 32px);
           overflow-y: auto;
           overflow-x: hidden;
@@ -579,21 +1131,8 @@
           flex-direction: column;
           gap: 14px;
         }
-        #mabarModal .kdr-room-row {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 10px;
-          align-items: stretch;
-          width: 100%;
-        }
-        #mabarModal .kdr-room-row #roomCode {
-          flex: 1 1 220px;
-          min-width: 0;
-          width: auto;
-        }
-        #mabarModal .kdr-room-row #btnCopyRoom {
-          flex: 0 0 auto;
-          min-width: 110px;
+        #mabarModal .kdr-legacy-hidden {
+          display: none !important;
         }
         #mabarHubPanel,
         #mabarHubPanel * {
@@ -604,16 +1143,87 @@
           display: flex;
           flex-direction: column;
           gap: 12px;
-          padding-top: 14px;
+          width: 100%;
+          padding-top: 12px;
           border-top: 1px solid rgba(255,255,255,0.12);
-          width: 100%;
+          color: #f4f5f7;
         }
-        .kdr-mabar-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 12px;
-          width: 100%;
-          align-items: end;
+        .kdr-mabar-hidden {
+          display: none !important;
+        }
+        .kdr-mabar-statusbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 8px;
+          padding: 9px 12px;
+          border-radius: 12px;
+          background: rgba(255,255,255,0.05);
+          border: 1px solid rgba(255,255,255,0.09);
+        }
+        .kdr-conn-wrap {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 12px;
+          font-weight: 700;
+        }
+        .kdr-conn-dot {
+          width: 9px;
+          height: 9px;
+          border-radius: 999px;
+          background: #7b8496;
+          flex: 0 0 9px;
+        }
+        .kdr-conn-dot.online {
+          background: #36e679;
+          box-shadow: 0 0 0 4px rgba(54,230,121,0.18);
+        }
+        .kdr-conn-dot.connecting {
+          background: #f5b935;
+          box-shadow: 0 0 0 4px rgba(245,185,53,0.18);
+        }
+        .kdr-conn-dot.error {
+          background: #ff5b6e;
+          box-shadow: 0 0 0 4px rgba(255,91,110,0.18);
+        }
+        .kdr-role-pill {
+          padding: 4px 10px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 800;
+          letter-spacing: 0.05em;
+          background: rgba(255,255,255,0.09);
+          color: rgba(244,245,247,0.9);
+        }
+        .kdr-role-pill.host {
+          background: #c8ff2e;
+          color: #0c0f14;
+        }
+        .kdr-role-pill.guest {
+          background: rgba(54,230,121,0.2);
+          color: #6ff7a2;
+        }
+        .kdr-mabar-notice {
+          padding: 10px 12px;
+          border-radius: 12px;
+          font-size: 12.5px;
+          line-height: 1.45;
+          background: rgba(255,255,255,0.06);
+          border: 1px solid rgba(255,255,255,0.08);
+          color: rgba(244,245,247,0.92);
+          overflow-wrap: anywhere;
+        }
+        .kdr-mabar-notice.ok {
+          background: rgba(54,230,121,0.1);
+          border-color: rgba(54,230,121,0.26);
+          color: #baf9d1;
+        }
+        .kdr-mabar-notice.err {
+          background: rgba(255,91,110,0.12);
+          border-color: rgba(255,91,110,0.3);
+          color: #ffd0d5;
         }
         .kdr-mabar-field {
           display: flex;
@@ -621,35 +1231,178 @@
           gap: 6px;
           font-size: 12px;
           font-weight: 600;
-          color: rgba(244,245,247,0.88);
+          color: rgba(244,245,247,0.85);
           width: 100%;
         }
         .kdr-mabar-input,
         .kdr-mabar-select {
           width: 100%;
-          padding: 11px 12px;
+          min-height: 42px;
+          padding: 9px 12px;
           border-radius: 12px;
           border: 1px solid rgba(255,255,255,0.16);
-          background: rgba(15,18,24,0.92);
+          background: rgba(14,17,24,0.95);
           color: #f4f5f7;
           font-size: 13px;
+          outline: none;
         }
-        .kdr-mabar-row-btns {
+        .kdr-mabar-input:focus,
+        .kdr-mabar-select:focus {
+          border-color: rgba(200,255,46,0.7);
+        }
+        .kdr-mabar-select:disabled {
+          opacity: 0.72;
+          cursor: not-allowed;
+        }
+        .kdr-mabar-entry-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 8px;
+          gap: 12px;
           width: 100%;
+        }
+        .kdr-mabar-card {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          padding: 14px;
+          border-radius: 14px;
+          background: rgba(255,255,255,0.04);
+          border: 1px solid rgba(255,255,255,0.1);
+        }
+        .kdr-mabar-card-title {
+          font-size: 13px;
+          font-weight: 800;
+          letter-spacing: 0.01em;
+          color: #f4f5f7;
+        }
+        .kdr-code-banner {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 10px;
+          padding: 12px 14px;
+          border-radius: 14px;
+          background: rgba(200,255,46,0.07);
+          border: 1px solid rgba(200,255,46,0.28);
+        }
+        .kdr-code-label {
+          font-size: 11px;
+          text-transform: uppercase;
+          letter-spacing: 0.08em;
+          color: rgba(244,245,247,0.72);
+        }
+        .kdr-code-value {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+          font-size: 20px;
+          font-weight: 900;
+          letter-spacing: 0.08em;
+          color: #c8ff2e;
+          line-height: 1.2;
+        }
+        .kdr-code-btns {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .kdr-members-box {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          padding: 12px;
+          border-radius: 14px;
+          background: rgba(255,255,255,0.04);
+          border: 1px solid rgba(255,255,255,0.09);
+        }
+        .kdr-members-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          font-size: 12px;
+          font-weight: 700;
+          color: rgba(244,245,247,0.88);
+        }
+        .kdr-member-list {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          max-height: 210px;
+          overflow-y: auto;
+          padding-right: 2px;
+        }
+        .kdr-member-item {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 8px 10px;
+          border-radius: 12px;
+          background: rgba(14,17,24,0.82);
+          border: 1px solid rgba(255,255,255,0.08);
+        }
+        .kdr-member-avatar {
+          width: 34px;
+          height: 34px;
+          border-radius: 999px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 800;
+          font-size: 14px;
+          color: #fff;
+          flex: 0 0 34px;
+        }
+        .kdr-member-info {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+        .kdr-member-name {
+          font-size: 13px;
+          font-weight: 700;
+          color: #f4f5f7;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .kdr-member-sub {
+          font-size: 11px;
+          color: rgba(244,245,247,0.62);
+        }
+        .kdr-member-badge {
+          padding: 4px 9px;
+          border-radius: 999px;
+          font-size: 10.5px;
+          font-weight: 800;
+          letter-spacing: 0.04em;
+          flex: 0 0 auto;
+        }
+        .kdr-member-badge.host {
+          background: #c8ff2e;
+          color: #0c0f14;
+        }
+        .kdr-member-badge.ready {
+          background: rgba(54,230,121,0.2);
+          color: #6ff7a2;
+        }
+        .kdr-member-badge.wait {
+          background: rgba(255,255,255,0.09);
+          color: rgba(244,245,247,0.72);
         }
         .kdr-mabar-actions {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          display: flex;
+          flex-wrap: wrap;
           gap: 8px;
           width: 100%;
         }
+        .kdr-mabar-actions .kdr-mabar-btn {
+          flex: 1 1 140px;
+        }
         .kdr-mabar-btn {
-          width: 100%;
           min-height: 42px;
-          padding: 10px 12px;
+          padding: 9px 14px;
           border-radius: 12px;
           border: 1px solid rgba(255,255,255,0.16);
           background: rgba(255,255,255,0.08);
@@ -662,26 +1415,58 @@
           display: inline-flex;
           align-items: center;
           justify-content: center;
+          gap: 6px;
+          white-space: normal;
+          transition: background 0.15s ease, transform 0.1s ease;
+        }
+        .kdr-mabar-btn:hover:not(:disabled) {
+          background: rgba(255,255,255,0.14);
+        }
+        .kdr-mabar-btn:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+        .kdr-mabar-btn.compact {
+          min-height: 36px;
+          padding: 7px 11px;
+          font-size: 12px;
         }
         .kdr-mabar-btn.primary {
           background: #c8ff2e;
           color: #0c0f14;
           border-color: transparent;
         }
-        .kdr-mabar-status {
-          width: 100%;
-          padding: 10px 12px;
-          border-radius: 12px;
-          background: rgba(255,255,255,0.06);
-          color: #f4f5f7;
-          font-size: 12px;
-          line-height: 1.5;
-          overflow-wrap: anywhere;
+        .kdr-mabar-btn.primary:hover:not(:disabled) {
+          background: #d8ff66;
         }
-        @media (max-width: 680px) {
-          .kdr-mabar-grid,
-          .kdr-mabar-actions {
+        .kdr-mabar-btn.ready-on {
+          background: rgba(54,230,121,0.22);
+          border-color: rgba(54,230,121,0.45);
+          color: #82ffb0;
+        }
+        .kdr-mabar-btn.danger {
+          background: rgba(255,91,110,0.1);
+          border-color: rgba(255,91,110,0.34);
+          color: #ff9aa6;
+        }
+        .kdr-mabar-btn.danger:hover:not(:disabled) {
+          background: rgba(255,91,110,0.2);
+        }
+        .kdr-mabar-hint {
+          font-size: 11px;
+          line-height: 1.45;
+          color: rgba(244,245,247,0.58);
+          margin: 0;
+        }
+        @media (max-width: 600px) {
+          .kdr-mabar-entry-grid {
             grid-template-columns: minmax(0, 1fr);
+          }
+          .kdr-code-btns {
+            width: 100%;
+          }
+          .kdr-code-btns .kdr-mabar-btn {
+            flex: 1 1 120px;
           }
         }
       `;
@@ -692,35 +1477,77 @@
       panel = document.createElement("div");
       panel.id = "mabarHubPanel";
       panel.innerHTML = `
-        <div class="kdr-mabar-grid">
-          <label class="kdr-mabar-field">
-            <span>Nickname</span>
-            <input id="mabarNick" class="kdr-mabar-input" type="text" maxlength="18" placeholder="Contoh: Raka" />
-          </label>
-          <label class="kdr-mabar-field">
-            <span>Pilih Game Mabar</span>
-            <select id="mabarGameSelect" class="kdr-mabar-select"></select>
-          </label>
+        <div class="kdr-mabar-statusbar">
+          <div class="kdr-conn-wrap">
+            <span id="mabarConnDot" class="kdr-conn-dot"></span>
+            <span id="mabarConnText">Belum terhubung</span>
+          </div>
+          <span id="mabarRoleBadge" class="kdr-role-pill">LOBI</span>
         </div>
-        <div class="kdr-mabar-grid">
-          <label class="kdr-mabar-field">
-            <span>Masukkan / Edit Kode Room</span>
-            <input id="mabarJoinCode" class="kdr-mabar-input" type="text" maxlength="12" placeholder="KDR-A1B2" />
-          </label>
-          <div class="kdr-mabar-field">
-            <span>Aksi Room</span>
-            <div class="kdr-mabar-row-btns">
-              <button type="button" id="btnMabarCreate" class="kdr-mabar-btn primary">Buat Room</button>
-              <button type="button" id="btnMabarJoin" class="kdr-mabar-btn">Gabung Kode</button>
-            </div>
+
+        <div id="mabarNotice" class="kdr-mabar-notice"></div>
+
+        <label class="kdr-mabar-field">
+          <span>Nickname Kamu</span>
+          <input id="mabarNick" class="kdr-mabar-input" type="text" maxlength="18" placeholder="Contoh: Raka" />
+        </label>
+
+        <div id="mabarEntryView" class="kdr-mabar-entry-grid">
+          <div class="kdr-mabar-card">
+            <div class="kdr-mabar-card-title">Buat Room Baru</div>
+            <label class="kdr-mabar-field">
+              <span>Pilih Game Awal</span>
+              <select id="mabarInitGameSelect" class="kdr-mabar-select"></select>
+            </label>
+            <button type="button" id="btnMabarCreate" class="kdr-mabar-btn primary">Buat Room Online</button>
+          </div>
+
+          <div class="kdr-mabar-card">
+            <div class="kdr-mabar-card-title">Gabung Room Teman</div>
+            <label class="kdr-mabar-field">
+              <span>Kode Room</span>
+              <input id="mabarJoinCode" class="kdr-mabar-input" type="text" maxlength="14" placeholder="KDR-XXXX" />
+            </label>
+            <button type="button" id="btnMabarJoin" class="kdr-mabar-btn">Gabung Room</button>
           </div>
         </div>
-        <div class="kdr-mabar-actions">
-          <button type="button" id="btnMabarCopyCode" class="kdr-mabar-btn">Salin Kode</button>
-          <button type="button" id="btnMabarCopyLink" class="kdr-mabar-btn">Salin Link Invite</button>
-          <button type="button" id="btnMabarPlayGame" class="kdr-mabar-btn primary">Mainkan Game Room</button>
+
+        <div id="mabarRoomView" class="kdr-mabar-hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="kdr-code-banner">
+            <div>
+              <div class="kdr-code-label">Kode Room Aktif</div>
+              <div id="mabarRoomCodeText" class="kdr-code-value">KDR-0000</div>
+            </div>
+            <div class="kdr-code-btns">
+              <button type="button" id="btnMabarCopyCode" class="kdr-mabar-btn compact">Salin Kode</button>
+              <button type="button" id="btnMabarCopyLink" class="kdr-mabar-btn compact primary">Salin Link Invite</button>
+            </div>
+          </div>
+
+          <label class="kdr-mabar-field">
+            <span id="mabarGameLabel">Game yang Dimainkan</span>
+            <select id="mabarGameSelect" class="kdr-mabar-select"></select>
+          </label>
+
+          <div class="kdr-members-box">
+            <div class="kdr-members-head">
+              <span>Anggota Room</span>
+              <span id="mabarMemberCount">0 / ${MAX_MABAR_PLAYERS} Pemain</span>
+            </div>
+            <div id="mabarMemberList" class="kdr-member-list"></div>
+          </div>
+
+          <div class="kdr-mabar-actions">
+            <button type="button" id="btnMabarReady" class="kdr-mabar-btn kdr-mabar-hidden">Siap Main</button>
+            <button type="button" id="btnMabarJoinRunning" class="kdr-mabar-btn primary kdr-mabar-hidden">Ikut Masuk Game</button>
+            <button type="button" id="btnMabarPlayGame" class="kdr-mabar-btn primary">Mulai Game Bersama</button>
+            <button type="button" id="btnMabarLeave" class="kdr-mabar-btn danger">Tutup Room</button>
+          </div>
         </div>
-        <div id="mabarHubStatus" class="kdr-mabar-status">Belum ada room aktif.</div>
+
+        <p class="kdr-mabar-hint">
+          Sinkronisasi room lintas HP/laptop aktif lewat WebRTC (PeerJS). Di dalam game eksternal, masuk ke server/kode room yang sama di dalam game tersebut.
+        </p>
       `;
       host.appendChild(panel);
     } else if (panel.parentElement !== host) {
@@ -730,188 +1557,313 @@
     return panel;
   }
 
-  function populateMabarGameSelect(selectedId = "") {
-    const sel = document.getElementById("mabarGameSelect");
-    if (!sel) return;
+  function populateMabarGameSelects(forcedGameId = "") {
     const games = getMabarGames();
-    const current = selectedId || sel.value || "";
-    sel.innerHTML = games
+    const html = games
       .map((g) => `<option value="${escapeAttr(g.id)}">${escapeHtml(g.title)}</option>`)
       .join("");
-    if (current && games.some((g) => g.id === current)) {
-      sel.value = current;
-    }
+
+    ["mabarInitGameSelect", "mabarGameSelect"].forEach((id) => {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = html;
+      const target = id === "mabarGameSelect" ? (forcedGameId || mabarNet.room?.gameId || prev) : (prev || forcedGameId);
+      if (target && games.some((g) => g.id === target)) {
+        sel.value = target;
+      } else if (games[0]) {
+        sel.value = games[0].id;
+      }
+    });
   }
 
-  function syncMabarHubUI(roomOverride = null) {
+  function syncMabarHubUI() {
     ensureMabarHubUi();
-    const rooms = readMabarRooms();
-    const code = sanitizeRoomCode(roomOverride || state.activeRoom || document.getElementById("roomCode")?.value || "");
-    const room = code ? rooms[code] : null;
 
-    populateMabarGameSelect(room?.gameId || "");
-
-    const codeInp = document.getElementById("roomCode");
-    const joinInp = document.getElementById("mabarJoinCode");
     const nickInp = document.getElementById("mabarNick");
-    const statusEl = document.getElementById("mabarHubStatus");
-
-    if (code) {
-      if (codeInp) codeInp.value = code;
-      if (joinInp) joinInp.value = code;
+    if (nickInp && !nickInp.value && document.activeElement !== nickInp) {
+      const saved = getSavedNick();
+      if (saved) nickInp.value = saved;
     }
-    if (nickInp && room?.host && !nickInp.value) nickInp.value = room.host;
 
-    if (statusEl) {
-      if (!code) {
-        statusEl.textContent = "Klik Buat Room atau masukkan kode teman untuk bergabung.";
+    const dot = document.getElementById("mabarConnDot");
+    const connText = document.getElementById("mabarConnText");
+    const roleBadge = document.getElementById("mabarRoleBadge");
+    const noticeEl = document.getElementById("mabarNotice");
+    const entryView = document.getElementById("mabarEntryView");
+    const roomView = document.getElementById("mabarRoomView");
+    const btnCreate = document.getElementById("btnMabarCreate");
+    const btnJoin = document.getElementById("btnMabarJoin");
+
+    const inRoom = Boolean(mabarNet.status === "online" && mabarNet.room);
+    const isHost = inRoom && mabarNet.role === "host";
+    const isConnecting = mabarNet.status === "connecting";
+
+    if (dot) {
+      dot.className = "kdr-conn-dot";
+      if (mabarNet.status === "online") dot.classList.add("online");
+      else if (isConnecting) dot.classList.add("connecting");
+      else if (mabarNet.status === "error") dot.classList.add("error");
+    }
+
+    if (connText) {
+      if (mabarNet.status === "online") connText.textContent = isHost ? "Room Online · Host Aktif" : "Terhubung ke Room Host";
+      else if (isConnecting) connText.textContent = "Menyambungkan...";
+      else if (mabarNet.status === "error") connText.textContent = "Koneksi Gagal";
+      else connText.textContent = "Belum di Room";
+    }
+
+    if (roleBadge) {
+      roleBadge.className = "kdr-role-pill";
+      if (isHost) {
+        roleBadge.classList.add("host");
+        roleBadge.textContent = "HOST";
+      } else if (inRoom) {
+        roleBadge.classList.add("guest");
+        roleBadge.textContent = "ANGGOTA";
       } else {
-        const game = state.allGames.find((g) => g.id === room?.gameId) || CURATED_GAMES.find((g) => g.id === room?.gameId);
-        const players = Array.isArray(room?.players) && room.players.length ? room.players.join(", ") : "Host";
-        const stateText = room?.status === "playing" ? "Sedang bermain (anggota ikut masuk)" : "Menunggu host memulai";
-        statusEl.textContent = `Room ${code} · ${stateText} · Game: ${game ? game.title : "Kategori Mabar"} · Pemain: ${players}`;
+        roleBadge.textContent = "LOBI";
       }
     }
-  }
 
-  function saveAndBroadcastRoom(code, gameId, nick, isJoin = false, startGame = false) {
-    const cleanCode = sanitizeRoomCode(code) || generateRoomCode();
-    const cleanNick = decodeEntitiesFallback(String(nick || "Player")).slice(0, 18) || "Player";
-    const rooms = readMabarRooms();
-    const prev = rooms[cleanCode] || { code: cleanCode, host: cleanNick, players: [], status: "lobby" };
-    const players = Array.from(new Set([...(prev.players || []), cleanNick]));
-    const launchNonce = startGame ? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}` : prev.launchNonce || "";
-
-    const nextRoom = {
-      code: cleanCode,
-      gameId: gameId || prev.gameId || getMabarGames()[0]?.id || "",
-      host: isJoin ? prev.host || cleanNick : cleanNick,
-      players,
-      status: startGame ? "playing" : prev.status || "lobby",
-      launchNonce,
-      launchedBy: startGame ? state.clientId : prev.launchedBy || "",
-      startedAt: startGame ? Date.now() : prev.startedAt || 0,
-      updatedAt: Date.now()
-    };
-
-    rooms[cleanCode] = nextRoom;
-    writeMabarRooms(rooms);
-    state.activeRoom = cleanCode;
-    if (startGame && launchNonce) {
-      state.lastHandledLaunchNonce = launchNonce;
+    if (noticeEl) {
+      noticeEl.className = "kdr-mabar-notice";
+      if (mabarNet.noticeTone === "ok") noticeEl.classList.add("ok");
+      else if (mabarNet.noticeTone === "err") noticeEl.classList.add("err");
+      noticeEl.textContent = mabarNet.notice || "Buat room baru atau gabung dengan kode teman.";
     }
 
-    try {
-      localStorage.setItem(STORAGE_ROOM, JSON.stringify(cleanCode));
-      const url = new URL(window.location.href);
-      url.searchParams.set("room", cleanCode);
-      if (nextRoom.gameId) url.searchParams.set("game", nextRoom.gameId);
-      window.history.replaceState({}, "", url.toString());
-    } catch {}
-
-    if (mabarChannel) {
-      try {
-        mabarChannel.postMessage({
-          type: startGame ? "game-start" : "room-sync",
-          senderId: state.clientId,
-          room: nextRoom
-        });
-      } catch {}
+    if (btnCreate) {
+      btnCreate.disabled = isConnecting;
+      btnCreate.textContent = isConnecting && mabarNet.role === "host" ? "Membuat..." : "Buat Room Online";
+    }
+    if (btnJoin) {
+      btnJoin.disabled = isConnecting;
+      btnJoin.textContent = isConnecting && mabarNet.role === "guest" ? "Menyambungkan..." : "Gabung Room";
     }
 
-    syncMabarHubUI(cleanCode);
-    return nextRoom;
-  }
+    if (entryView) entryView.classList.toggle("kdr-mabar-hidden", inRoom);
+    if (roomView) roomView.classList.toggle("kdr-mabar-hidden", !inRoom);
 
-  function copyMabarText(text) {
-    const showToast = () => {
-      const toast = document.getElementById("copyToast");
-      if (toast) {
-        toast.textContent = "Tersalin!";
-        toast.classList.remove("hidden");
-      }
-    };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(showToast).catch(showToast);
-    else showToast();
+    populateMabarGameSelects(mabarNet.room?.gameId || "");
+
+    if (!inRoom) return;
+
+    const room = mabarNet.room;
+    const codeText = document.getElementById("mabarRoomCodeText");
+    const gameLabel = document.getElementById("mabarGameLabel");
+    const gameSel = document.getElementById("mabarGameSelect");
+    const countEl = document.getElementById("mabarMemberCount");
+    const listEl = document.getElementById("mabarMemberList");
+    const btnReady = document.getElementById("btnMabarReady");
+    const btnJoinRunning = document.getElementById("btnMabarJoinRunning");
+    const btnPlay = document.getElementById("btnMabarPlayGame");
+    const btnLeave = document.getElementById("btnMabarLeave");
+
+    if (codeText) codeText.textContent = room.code;
+    if (gameLabel) gameLabel.textContent = isHost ? "Game yang Dimainkan (Host)" : "Game Pilihan Host";
+    if (gameSel) gameSel.disabled = !isHost;
+
+    const members = Array.isArray(room.members) ? room.members : [];
+    const readyCount = members.filter((m) => m.isHost || m.ready).length;
+    if (countEl) countEl.textContent = `${members.length} / ${MAX_MABAR_PLAYERS} Pemain · ${readyCount} Siap`;
+
+    if (listEl) {
+      listEl.innerHTML = members
+        .map((m) => {
+          const isMe = m.clientId === state.clientId;
+          const badgeClass = m.isHost ? "host" : m.ready ? "ready" : "wait";
+          const badgeLabel = m.isHost ? "HOST" : m.ready ? "SIAP" : "MENUNGGU";
+          const subLabel = m.isHost
+            ? "Pembuat room"
+            : room.status === "playing"
+              ? "Room sedang bermain"
+              : m.ready
+                ? "Siap mulai"
+                : "Di lobi";
+          return `
+            <div class="kdr-member-item">
+              <div class="kdr-member-avatar" style="background:${getAvatarColor(m.clientId || m.nick)}">${escapeHtml(getAvatarInitial(m.nick))}</div>
+              <div class="kdr-member-info">
+                <div class="kdr-member-name">${escapeHtml(m.nick)}${isMe ? " (Kamu)" : ""}</div>
+                <div class="kdr-member-sub">${escapeHtml(subLabel)}</div>
+              </div>
+              <span class="kdr-member-badge ${badgeClass}">${badgeLabel}</span>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    const me = members.find((m) => m.clientId === state.clientId);
+    if (btnReady) {
+      btnReady.classList.toggle("kdr-mabar-hidden", isHost);
+      const isReady = Boolean(me && me.ready);
+      btnReady.classList.toggle("ready-on", isReady);
+      btnReady.textContent = isReady ? "✓ Siap (Batal)" : "Siap Main";
+    }
+    if (btnJoinRunning) {
+      const showJoinRunning = !isHost && room.status === "playing" && Boolean(room.gameId);
+      btnJoinRunning.classList.toggle("kdr-mabar-hidden", !showJoinRunning);
+    }
+    if (btnPlay) {
+      btnPlay.classList.toggle("kdr-mabar-hidden", !isHost);
+      btnPlay.textContent = room.status === "playing" ? "Mulai Ulang Game Bersama" : "Mulai Game Bersama";
+    }
+    if (btnLeave) {
+      btnLeave.textContent = isHost ? "Tutup Room" : "Keluar Room";
+    }
   }
 
   function initMabarLobbyHub() {
-    initMabarSync();
     ensureMabarHubUi();
-    populateMabarGameSelect();
+    populateMabarGameSelects();
 
-    bindClick("btnMabarCreate", () => {
-      const nick = document.getElementById("mabarNick")?.value;
-      const gameId = document.getElementById("mabarGameSelect")?.value;
-      const code = generateRoomCode();
-      saveAndBroadcastRoom(code, gameId, nick, false, false);
-    });
+    const nickInp = document.getElementById("mabarNick");
+    if (nickInp) {
+      const saved = getSavedNick();
+      if (saved) nickInp.value = saved;
+      nickInp.addEventListener("input", () => {
+        const clean = sanitizeNick(nickInp.value, "");
+        if (clean) saveNick(clean);
+        clearTimeout(mabarNet.nickTimer);
+        mabarNet.nickTimer = setTimeout(() => {
+          if (mabarNet.status !== "online" || !mabarNet.room || !clean) return;
+          if (mabarNet.role === "host") {
+            const me = mabarNet.room.members.find((m) => m.clientId === state.clientId);
+            if (me && me.nick !== clean) {
+              const old = me.nick;
+              me.nick = clean;
+              broadcastFromHost("room-state", `${old} ganti nama jadi ${clean}.`);
+              syncMabarHubUI();
+            }
+          } else if (mabarNet.role === "guest" && mabarNet.hostConn?.open) {
+            try {
+              mabarNet.hostConn.send({ type: "update-nick", nick: clean });
+            } catch {}
+          }
+        }, 450);
+      });
+    }
 
-    bindClick("btnMabarJoin", () => {
-      const code = sanitizeRoomCode(document.getElementById("mabarJoinCode")?.value || document.getElementById("roomCode")?.value);
-      if (!code) return;
-      const nick = document.getElementById("mabarNick")?.value || "Guest";
-      const rooms = readMabarRooms();
-      const prev = rooms[code];
-      const gameId = prev?.gameId || document.getElementById("mabarGameSelect")?.value;
-      const saved = saveAndBroadcastRoom(code, gameId, nick, true, false);
-      if (saved.status === "playing" && saved.launchNonce && saved.launchNonce !== state.lastHandledLaunchNonce) {
-        state.lastHandledLaunchNonce = saved.launchNonce;
-        closeMabar();
-        if (saved.gameId) openGame(saved.gameId);
-      }
-    });
+    const joinInp = document.getElementById("mabarJoinCode");
+    if (joinInp) {
+      joinInp.addEventListener("input", () => {
+        const pos = joinInp.selectionStart;
+        const clean = sanitizeRoomCode(joinInp.value);
+        if (joinInp.value !== clean) {
+          joinInp.value = clean;
+          try {
+            joinInp.setSelectionRange(pos, pos);
+          } catch {}
+        }
+      });
+      joinInp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          joinOnlineRoom(joinInp.value);
+        }
+      });
+    }
+
+    const gameSel = document.getElementById("mabarGameSelect");
+    if (gameSel) {
+      gameSel.addEventListener("change", () => {
+        if (mabarNet.role !== "host" || !mabarNet.room) return;
+        const nextGameId = gameSel.value;
+        mabarNet.room.gameId = nextGameId;
+        const game = findGameById(nextGameId);
+        const evText = `Host memilih game: ${game ? game.title : "Mabar"}.`;
+        syncUrlRoom(mabarNet.room.code, nextGameId);
+        setMabarNotice(evText, "info");
+        broadcastFromHost("room-state", evText);
+        syncMabarHubUI();
+      });
+    }
+
+    bindClick("btnMabarCreate", () => createOnlineRoom(0));
+    bindClick("btnMabarJoin", () => joinOnlineRoom(document.getElementById("mabarJoinCode")?.value || ""));
 
     bindClick("btnMabarCopyCode", () => {
-      const code = sanitizeRoomCode(document.getElementById("roomCode")?.value || state.activeRoom);
-      if (code) copyMabarText(code);
+      if (mabarNet.roomCode) copyMabarText(mabarNet.roomCode, `Kode room ${mabarNet.roomCode} tersalin!`);
     });
 
     bindClick("btnMabarCopyLink", () => {
-      const code = sanitizeRoomCode(document.getElementById("roomCode")?.value || state.activeRoom);
-      const gameId = document.getElementById("mabarGameSelect")?.value || "";
-      if (!code) return;
-      saveAndBroadcastRoom(code, gameId, document.getElementById("mabarNick")?.value, false, false);
-      copyMabarText(buildRoomInviteUrl(code, gameId));
+      if (!mabarNet.roomCode) return;
+      const inviteUrl = buildRoomInviteUrl(mabarNet.roomCode, mabarNet.room?.gameId || "");
+      copyMabarText(inviteUrl, "Link invite room tersalin!");
+    });
+
+    bindClick("btnMabarReady", () => {
+      if (mabarNet.role !== "guest" || !mabarNet.room || !mabarNet.hostConn?.open) return;
+      const me = mabarNet.room.members.find((m) => m.clientId === state.clientId);
+      const nextReady = !(me && me.ready);
+      try {
+        mabarNet.hostConn.send({ type: "toggle-ready", ready: nextReady });
+      } catch {}
+    });
+
+    bindClick("btnMabarJoinRunning", () => {
+      if (mabarNet.room && mabarNet.room.gameId) {
+        handleRoomLaunch(mabarNet.room);
+      }
     });
 
     bindClick("btnMabarPlayGame", () => {
-      const code = sanitizeRoomCode(document.getElementById("roomCode")?.value || state.activeRoom);
-      const gameId = document.getElementById("mabarGameSelect")?.value || getMabarGames()[0]?.id || "";
-      const room = saveAndBroadcastRoom(code, gameId, document.getElementById("mabarNick")?.value, false, true);
+      if (mabarNet.role !== "host" || !mabarNet.room) return;
+      const gameId = document.getElementById("mabarGameSelect")?.value || mabarNet.room.gameId || getMabarGames()[0]?.id || "";
+      const launchNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const game = findGameById(gameId);
+
+      mabarNet.room.gameId = gameId;
+      mabarNet.room.status = "playing";
+      mabarNet.room.launchNonce = launchNonce;
+      mabarNet.room.startedAt = Date.now();
+      state.lastHandledLaunchNonce = launchNonce;
+
+      broadcastFromHost("game-start", `Host memulai ${game ? game.title : "game"}!`);
+      syncMabarHubUI();
       closeMabar();
-      if (room.gameId) openGame(room.gameId);
+      if (gameId) openGame(gameId);
       else jumpToCategory("mabar");
     });
 
+    bindClick("btnMabarLeave", () => {
+      destroyMabarSession(false, true);
+    });
+
+    window.addEventListener("beforeunload", () => {
+      if (mabarNet.role === "host" && mabarNet.connections.size) {
+        for (const conn of mabarNet.connections.values()) {
+          try {
+            if (conn.open) conn.send({ type: "room-closed" });
+          } catch {}
+        }
+      } else if (mabarNet.role === "guest" && mabarNet.hostConn?.open) {
+        try {
+          mabarNet.hostConn.send({ type: "leave", clientId: state.clientId });
+        } catch {}
+      }
+    });
+
     let paramRoom = "";
-    let paramGame = "";
     try {
       const params = new URLSearchParams(window.location.search);
-      paramRoom = sanitizeRoomCode(params.get("room"));
-      paramGame = params.get("game") || "";
+      paramRoom = sanitizeRoomCode(params.get("room")).replace(/^-+|-+$/g, "");
     } catch {}
 
     if (paramRoom) {
-      const rooms = readMabarRooms();
-      const existing = rooms[paramRoom];
-      rooms[paramRoom] = {
-        code: paramRoom,
-        gameId: paramGame || existing?.gameId || getMabarGames()[0]?.id || "",
-        host: existing?.host || "Host",
-        players: existing?.players || ["Host"],
-        status: existing?.status || "lobby",
-        launchNonce: existing?.launchNonce || "",
-        launchedBy: existing?.launchedBy || "",
-        startedAt: existing?.startedAt || 0,
-        updatedAt: Date.now()
-      };
-      writeMabarRooms(rooms);
-      state.activeRoom = paramRoom;
+      if (joinInp) joinInp.value = paramRoom;
+      setMabarNotice(`Kode room ${paramRoom} terdeteksi. Isi nickname lalu klik Gabung Room.`, "ok");
+      setTimeout(() => openMabar(paramRoom), 300);
     }
 
-    syncMabarHubUI(paramRoom);
+    syncMabarHubUI();
   }
+
+  /* =========================================================
+     CATALOG, SPOTLIGHT & ANIMATIONS
+     ========================================================= */
 
   function getLocalDayKey(date = new Date()) {
     const y = date.getFullYear();
@@ -1433,7 +2385,7 @@
     updateGlobalCounts();
     renderFooterCats();
     renderSpotlight(state.spotlightIdx, false);
-    syncMabarHubUI(state.activeRoom);
+    syncMabarHubUI();
     applyFilter(true, false);
   }
 
@@ -1702,7 +2654,7 @@
   }
 
   function openGame(id) {
-    const g = state.allGames.find((x) => x.id === id) || CURATED_GAMES.find((x) => x.id === id);
+    const g = findGameById(id);
     if (!g) return;
     const playUrl = safeUrl(g.url);
     if (!playUrl) return;
@@ -1765,9 +2717,13 @@
   }
 
   function openMabar(presetCode = "") {
-    const code = sanitizeRoomCode(presetCode) || state.activeRoom || generateRoomCode();
-    setActiveRoom(code, true);
-    syncMabarHubUI(code);
+    ensureMabarHubUi();
+    if (presetCode && mabarNet.status !== "online") {
+      const clean = sanitizeRoomCode(presetCode).replace(/^-+|-+$/g, "");
+      const joinInp = document.getElementById("mabarJoinCode");
+      if (joinInp && clean) joinInp.value = clean;
+    }
+    syncMabarHubUI();
     const toast = document.getElementById("copyToast");
     const mabar = document.getElementById("mabarModal");
     if (toast) toast.classList.add("hidden");
@@ -1884,8 +2840,10 @@
     const mabarModal = document.getElementById("mabarModal");
     const playHidden = !playModal || playModal.classList.contains("hidden");
     const mabarHidden = !mabarModal || mabarModal.classList.contains("hidden");
+    const activeTag = document.activeElement?.tagName;
+    const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
 
-    if (e.key === "/" && document.activeElement !== searchInput && playHidden) {
+    if (e.key === "/" && !isTyping && playHidden && mabarHidden) {
       e.preventDefault();
       if (searchInput) searchInput.focus();
     } else if (e.key === "Escape") {
@@ -1993,37 +2951,13 @@
   bindClick("btnCloseMabar", closeMabar);
   bindClick("mabarBackdrop", closeMabar);
 
-  const roomInput = document.getElementById("roomCode");
-  if (roomInput) {
-    roomInput.addEventListener("input", () => {
-      const clean = sanitizeRoomCode(roomInput.value);
-      if (clean) {
-        setActiveRoom(clean, true);
-        syncMabarHubUI(clean);
-      }
-    });
-  }
-
   bindClick("btnCopyRoom", () => {
-    const inp = document.getElementById("roomCode");
-    if (!inp) return;
-    const code = sanitizeRoomCode(inp.value) || state.activeRoom;
-    const gameId = document.getElementById("mabarGameSelect")?.value || "";
-    setActiveRoom(code, true);
-    const inviteUrl = buildRoomInviteUrl(code, gameId);
-    const showToast = () => {
-      const toast = document.getElementById("copyToast");
-      if (toast) toast.classList.remove("hidden");
-    };
-    if (navigator.clipboard) navigator.clipboard.writeText(inviteUrl).then(showToast).catch(showToast);
-    else {
-      inp.value = inviteUrl;
-      inp.select();
-      try { document.execCommand("copy"); } catch {}
-      inp.value = code;
-      showToast();
-    }
+    const code = mabarNet.roomCode || sanitizeRoomCode(document.getElementById("roomCode")?.value || "");
+    if (!code) return;
+    const inviteUrl = buildRoomInviteUrl(code, mabarNet.room?.gameId || "");
+    copyMabarText(inviteUrl, "Link invite room tersalin!");
   });
+
   bindClick("btnFilterMabar", () => {
     closeMabar();
     jumpToCategory("mabar");
