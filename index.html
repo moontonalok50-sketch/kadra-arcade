@@ -4,3195 +4,608 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#c8ff2e" />
-  <meta name="description" content="KADRA Arcade — portal game browser dark editorial dengan lobi mabar online tanpa install." />
-  <!-- Privasi: cegah query ?room= bocor lewat header Referer ke server game pihak ketiga -->
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <!-- CSP aman: blokir plugin, base hijack, form exfiltration & iframe HTTP tanpa mematikan WebRTC/CDN game -->
-  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self' https: blob:;" />
-  <title>KADRA Arcade — Main Game Browser Instan</title>
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta name="description" content="KADRA Arcade sedang dalam pemeliharaan untuk pembaruan sistem, lobi mabar, dan peningkatan keamanan." />
+  <title>Maintenance — KADRA Arcade</title>
 
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="manifest" href="./manifest.json" />
-
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./style.css?v=20261220d" />
-
-  <!-- Early Security Sanitizer: jalan sebelum app.js membaca query ?room= / ?nick= -->
-  <script id="kdrEarlySec">
-    (() => {
-      "use strict";
-      const STRIP_BAD = /[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069<>"'`]/g;
-      try {
-        const url = new URL(window.location.href);
-        let changed = false;
-
-        const roomKeys = ["room", "kode", "code", "mabar"];
-        roomKeys.forEach((k) => {
-          if (!url.searchParams.has(k)) return;
-          const raw = url.searchParams.get(k) || "";
-          const clean = raw.replace(STRIP_BAD, "").toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 20);
-          if (clean !== raw) {
-            changed = true;
-            if (clean) url.searchParams.set(k, clean);
-            else url.searchParams.delete(k);
-          }
-        });
-
-        const textKeys = ["nick", "name", "player", "game", "q"];
-        textKeys.forEach((k) => {
-          if (!url.searchParams.has(k)) return;
-          const raw = url.searchParams.get(k) || "";
-          const maxLen = k === "q" ? 64 : 32;
-          const clean = raw.replace(STRIP_BAD, "").trim().slice(0, maxLen);
-          if (clean !== raw) {
-            changed = true;
-            if (clean) url.searchParams.set(k, clean);
-            else url.searchParams.delete(k);
-          }
-        });
-
-        if (url.hash && /room=/i.test(url.hash)) {
-          const m = url.hash.match(/room=([^&]+)/i);
-          if (m) {
-            const decoded = decodeURIComponent(m[1] || "");
-            const clean = decoded.replace(STRIP_BAD, "").toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 20);
-            if (clean !== decoded) {
-              changed = true;
-              url.hash = clean ? `#room=${clean}` : "";
-            }
-          }
-        }
-
-        if (changed && window.history && typeof window.history.replaceState === "function") {
-          window.history.replaceState(null, "", url.toString());
-        }
-      } catch {}
-    })();
-  </script>
-
-  <style id="kdrEditorialEngine">
+  <style>
     :root {
-      --kdr-accent: #c8ff2e;
-      --kdr-accent2: #36e679;
-      --kdr-accent-glow: rgba(200, 255, 46, 0.34);
-      --kdr-accent-ink: #070a0d;
-      --kdr-base: #05070a;
-      --kdr-ed-bg: #08090b;
-      --kdr-ed-bg: color-mix(in srgb, var(--kdr-base) 68%, #0c0d10);
-      --kdr-ed-band: #0c0e11;
-      --kdr-ed-band: color-mix(in srgb, var(--kdr-base) 56%, #13151a);
-      --kdr-ed-line: rgba(244, 245, 247, 0.055);
-      --kdr-ed-dot: rgba(244, 245, 247, 0.13);
-      --kdr-surface: rgba(11, 15, 22, 0.78);
-      --kdr-line: rgba(244, 245, 247, 0.11);
-      --kdr-line-strong: rgba(244, 245, 247, 0.22);
-      --kdr-text: #f3f4f6;
-      --kdr-muted: rgba(243, 244, 246, 0.66);
-      --kdr-warn: #fbbf24;
-      --kdr-danger: #f87171;
-      --kdr-ok: #36e679;
-      --kdr-glass-blur: 18px;
-      --kdr-glass-alpha: 0.78;
-      --kdr-hero-cut: 760px;
-      --kdr-font-display: "Syne", "Plus Jakarta Sans", system-ui, sans-serif;
-      --kdr-font-serif: "Instrument Serif", Georgia, serif;
-      --kdr-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-      --kdr-font-mono: "JetBrains Mono", ui-monospace, monospace;
-      --kdr-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-      --kdr-ease-spring: cubic-bezier(0.34, 1.48, 0.64, 1);
+      --bg: #05070a;
+      --panel: rgba(11, 14, 20, 0.78);
+      --accent: #c8ff2e;
+      --ok: #36e679;
+      --warn: #fbbf24;
+      --text: #f3f4f6;
+      --muted: rgba(243, 244, 246, 0.64);
+      --line: rgba(244, 245, 247, 0.11);
+      --line-strong: rgba(244, 245, 247, 0.22);
+      --font-display: "Syne", "Plus Jakarta Sans", system-ui, sans-serif;
+      --font-serif: "Instrument Serif", Georgia, serif;
+      --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
 
-    html {
-      background-color: var(--kdr-base);
-      color: var(--kdr-text);
-      scroll-behavior: auto;
-      overflow-x: clip;
-    }
-    html.lenis, html.lenis body { height: auto; }
-    .lenis.lenis-smooth { scroll-behavior: auto !important; }
-    .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
-    .lenis.lenis-stopped { overflow: hidden; }
-
-    body {
-      position: relative;
+    html, body {
       margin: 0;
       padding: 0;
       min-height: 100dvh;
-      overflow-x: clip;
-      background: transparent !important;
-      color: var(--kdr-text);
-      font-family: var(--kdr-font-body);
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
       -webkit-font-smoothing: antialiased;
-      text-rendering: optimizeLegibility;
-    }
-    .hidden { display: none !important; }
-
-    body.lite .reveal-hero,
-    body.lite .reveal-block,
-    body.lite #gameGrid > * {
-      opacity: 1 !important;
-      transform: none !important;
-    }
-    body.lite .section-head::before,
-    body.lite .catalog-head::before {
-      transform: scaleX(1) !important;
     }
 
-    /* ================= UPPER ATMOSPHERE ================= */
-    #kdrHeroAtmosphere {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: var(--kdr-hero-cut);
-      overflow: hidden;
-      z-index: 0;
-      pointer-events: none;
-      background-color: var(--kdr-base);
-    }
-    #vanta-bg {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      opacity: 0.62;
-      transition: opacity 0.45s var(--kdr-ease-out);
-      background:
-        radial-gradient(rgba(244, 245, 247, 0.08) 1px, transparent 1px),
-        var(--kdr-base);
-      background-size: 32px 32px, auto;
-    }
-    body.lite #vanta-bg { opacity: 0 !important; }
-
-    .kdr-grid-veil {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      pointer-events: none;
+    body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow-x: clip;
       background-image:
-        linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-      background-size: 88px 88px;
-      mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 35%, transparent 100%);
-      -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 35%, transparent 100%);
-    }
-    body.lite .kdr-grid-veil { opacity: 0.35; }
-
-    .bg-orb {
-      position: absolute;
-      pointer-events: none;
-      z-index: 1;
-      border-radius: 50%;
-      filter: blur(92px);
-      opacity: 0.5;
-      will-change: transform;
-    }
-    .bg-orb.orb-a {
-      width: 44vw; height: 44vw;
-      max-width: 540px; max-height: 540px;
-      top: -180px; left: -120px;
-      background: radial-gradient(circle, var(--kdr-accent-glow) 0%, transparent 72%);
-    }
-    .bg-orb.orb-b {
-      width: 38vw; height: 38vw;
-      max-width: 480px; max-height: 480px;
-      top: 120px; right: -140px;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, transparent 72%);
-    }
-    body.lite .bg-orb { display: none; }
-
-    .kdr-hero-fade {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 150px;
-      z-index: 2;
-      pointer-events: none;
-      background: linear-gradient(
-        to bottom,
-        transparent 0%,
-        rgba(8, 9, 11, 0.72) 62%,
-        var(--kdr-ed-bg) 100%
-      );
-      background: linear-gradient(
-        to bottom,
-        transparent 0%,
-        color-mix(in srgb, var(--kdr-ed-bg) 72%, transparent) 62%,
-        var(--kdr-ed-bg) 100%
-      );
+        radial-gradient(ellipse 60% 45% at 86% 6%, rgba(200, 255, 46, 0.11), transparent 68%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+      background-size: auto, 88px 88px, 88px 88px;
     }
 
-    .kdr-grain {
-      position: absolute;
+    /* Grain tipis agar latar tidak flat */
+    body::before {
+      content: "";
+      position: fixed;
       inset: 0;
-      z-index: 3;
       pointer-events: none;
-      opacity: 0.032;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-      background-repeat: repeat;
+      z-index: 0;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
       background-size: 180px 180px;
     }
-    body.lite .kdr-grain { display: none; }
 
-    .protocol-warn, .kdr-frame-warn {
+    /* Garis rel editorial vertikal */
+    .rails {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: min(1040px, calc(100% - 28px));
+      transform: translateX(-50%);
+      border-inline: 1px solid rgba(244, 245, 247, 0.06);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .topbar {
       position: relative;
-      z-index: 520;
-      max-width: min(1440px, calc(100% - 28px));
-      margin: 10px auto 0;
-      padding: 10px 16px;
-      border-radius: 10px;
-      border: 1px dashed rgba(251, 191, 36, 0.55);
-      background: rgba(251, 191, 36, 0.12);
-      color: #ffe8a3;
-      font-family: var(--kdr-font-mono);
-      font-size: 11.5px;
-      text-align: center;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .kdr-frame-warn a {
-      color: var(--kdr-accent-ink);
-      background: var(--kdr-accent);
-      padding: 4px 10px;
-      border-radius: 6px;
-      text-decoration: none;
-      font-weight: 700;
-    }
-
-    /* ================= STICKY SMART HEADER ================= */
-    #topbar {
-      position: sticky;
-      top: 12px;
-      z-index: 500;
+      z-index: 2;
+      width: min(1040px, calc(100% - 28px));
+      margin: 18px auto 0;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: rgba(9, 12, 18, 0.65);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      max-width: min(1440px, calc(100% - 24px));
-      margin: 12px auto 0;
-      padding: 10px 14px 10px 16px;
-      border-radius: 18px;
-      border: 1px solid var(--kdr-line);
-      background: rgba(9, 12, 18, 0.58);
-      backdrop-filter: blur(var(--kdr-glass-blur)) saturate(160%);
-      -webkit-backdrop-filter: blur(var(--kdr-glass-blur)) saturate(160%);
-      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      transition:
-        padding 0.34s var(--kdr-ease-out),
-        border-radius 0.34s var(--kdr-ease-out),
-        background-color 0.34s var(--kdr-ease-out),
-        border-color 0.34s var(--kdr-ease-out),
-        box-shadow 0.34s var(--kdr-ease-out),
-        max-width 0.34s var(--kdr-ease-out);
-    }
-    #topbar.is-scrolled {
-      top: 8px;
-      max-width: min(1240px, calc(100% - 24px));
-      padding: 7px 10px 7px 14px;
-      border-radius: 999px;
-      background: rgba(7, 9, 13, 0.88);
-      border-color: var(--kdr-line-strong);
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    }
-    .topbar-progress-clip {
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      overflow: hidden;
-      pointer-events: none;
-    }
-    #scrollProgress {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 2px;
-      transform-origin: left center;
-      transform: scaleX(0);
-      background: linear-gradient(90deg, var(--kdr-accent), var(--kdr-accent2));
-      box-shadow: 0 0 12px var(--kdr-accent-glow);
-      pointer-events: none;
     }
 
-    .logo {
+    .brand {
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      text-decoration: none;
-      color: var(--kdr-text);
-      font-family: var(--kdr-font-display);
+      font-family: var(--font-display);
       font-weight: 800;
       font-size: 16px;
       letter-spacing: -0.03em;
-      flex-shrink: 0;
-    }
-    .logo-mark {
-      width: 32px;
-      height: 32px;
-      border-radius: 9px;
-      display: grid;
-      place-items: center;
-      background: var(--kdr-accent);
-      color: var(--kdr-accent-ink);
-      font-family: var(--kdr-font-display);
-      font-weight: 800;
-      font-size: 16px;
-      box-shadow: 0 0 18px var(--kdr-accent-glow);
-      transition: box-shadow 0.25s ease;
-    }
-    .logo:hover .logo-mark { box-shadow: 0 0 26px var(--kdr-accent-glow); }
-    .logo .dot { color: var(--kdr-accent); }
-    .kdr-nav-pct {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--kdr-font-mono);
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--kdr-muted);
-      padding: 4px 9px;
-      border-radius: 999px;
-      border: 1px solid var(--kdr-line);
-      background: rgba(255, 255, 255, 0.03);
-      margin-left: 4px;
-      flex-shrink: 0;
-    }
-    .kdr-live-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--kdr-accent);
-      box-shadow: 0 0 8px var(--kdr-accent);
-      animation: kdrPulse 2s ease-in-out infinite;
-    }
-    @keyframes kdrPulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.75); }
+      color: var(--text);
     }
 
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: nowrap;
-      justify-content: flex-end;
-      min-width: 0;
-      overflow-x: auto;
-      padding: 8px 6px;
-      margin: -8px -6px;
-      scrollbar-width: none;
-    }
-    .top-actions::-webkit-scrollbar { display: none; }
-    @media (min-width: 821px) {
-      .top-actions { overflow: visible; padding: 0; margin: 0; }
-    }
-
-    .nav-pill, .btn-reset, .m-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 7px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--kdr-line);
-      background: rgba(255, 255, 255, 0.045);
-      color: var(--kdr-text);
-      font-family: var(--kdr-font-body);
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: none;
-      white-space: nowrap;
-      flex-shrink: 0;
-      transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s var(--kdr-ease-spring);
-    }
-    .nav-pill:hover, .btn-reset:hover, .m-btn:hover {
-      border-color: var(--kdr-accent);
-      background: rgba(255, 255, 255, 0.09);
-    }
-    .nav-pill:active, .btn-reset:active, .m-btn:active, .btn-primary:active, .btn-ghost:active, .load-more:active {
-      transform: scale(0.95) !important;
-    }
-    .nav-pill.volt {
-      background: var(--kdr-accent);
-      color: var(--kdr-accent-ink);
-      border-color: transparent;
-      box-shadow: 0 0 20px var(--kdr-accent-glow);
-    }
-    .m-btn.is-safe-on {
-      border-color: var(--kdr-ok);
-      background: rgba(54, 230, 121, 0.14);
-      color: #a7f3c6;
-    }
-
-    /* ================= MAGNETIC & SPOTLIGHT / TILT PRIMITIVES ================= */
-    .magnetic { display: inline-flex; align-items: center; justify-content: center; }
-    .magnetic:hover { will-change: transform; }
-    .mag-inner { display: inline-flex; align-items: center; gap: 8px; pointer-events: none; }
-
-    .kdr-fx-card {
-      position: relative;
-      overflow: hidden;
-      isolation: isolate;
-      --mx: 50%;
-      --my: 50%;
-      --spot-op: 0;
-    }
-    .kdr-fx-card:hover { will-change: transform; }
-    .kdr-fx-card::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: 3;
-      pointer-events: none;
-      opacity: var(--spot-op);
-      transition: opacity 0.28s var(--kdr-ease-out);
-      background: radial-gradient(
-        290px circle at var(--mx) var(--my),
-        rgba(255, 255, 255, 0.14),
-        rgba(200, 255, 46, 0.15) 38%,
-        transparent 72%
-      );
-      background: radial-gradient(
-        290px circle at var(--mx) var(--my),
-        rgba(255, 255, 255, 0.14),
-        color-mix(in srgb, var(--kdr-accent) 16%, transparent) 38%,
-        transparent 72%
-      );
-      mix-blend-mode: screen;
-    }
-    .kdr-fx-card::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      padding: 1px;
-      z-index: 4;
-      pointer-events: none;
-      opacity: var(--spot-op);
-      transition: opacity 0.28s var(--kdr-ease-out);
-      background: radial-gradient(240px circle at var(--mx) var(--my), var(--kdr-accent), transparent 68%);
-      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-      -webkit-mask-composite: xor;
-      mask-composite: exclude;
-    }
-    body.lite .kdr-fx-card::before,
-    body.lite .kdr-fx-card::after { display: none; }
-
-    /* ================= EDITORIAL MAIN & ASYMMETRIC HERO ================= */
-    main, footer { position: relative; z-index: 1; }
-
-    .hero {
-      position: relative;
-      z-index: 2;
-      display: grid;
-      grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.78fr);
-      gap: clamp(24px, 4.5vw, 60px);
-      align-items: center;
-      max-width: min(1440px, 100%);
-      margin: 0 auto;
-      padding: clamp(34px, 6vw, 78px) clamp(16px, 3.2vw, 44px) clamp(38px, 5vw, 68px);
-    }
-    .hero-watermark {
-      position: absolute;
-      top: 12%;
-      left: -3%;
-      z-index: -1;
-      pointer-events: none;
-      user-select: none;
-      font-family: var(--kdr-font-display);
-      font-size: clamp(90px, 17vw, 240px);
-      font-weight: 800;
-      line-height: 0.88;
-      letter-spacing: -0.05em;
-      color: transparent;
-      -webkit-text-stroke: 1px rgba(244, 245, 247, 0.055);
-      white-space: nowrap;
-      will-change: transform;
-    }
-    .hero-copy { min-width: 0; position: relative; }
-    .eyebrow-row {
-      display: inline-flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 18px;
-    }
-    .section-eyebrow {
-      font-family: var(--kdr-font-mono);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      margin: 0;
-      color: var(--kdr-accent);
-    }
-    .hero-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--kdr-line);
-      background: rgba(11, 15, 22, 0.65);
-      font-family: var(--kdr-font-mono);
-      font-size: 10px;
-      letter-spacing: 0.06em;
-      color: var(--kdr-muted);
-    }
-    .hero h1 {
-      font-family: var(--kdr-font-display);
-      font-size: clamp(40px, 6.2vw, 82px);
-      font-weight: 800;
-      line-height: 0.98;
-      letter-spacing: -0.045em;
-      margin: 0 0 20px;
-    }
-    .hero h1 .accent-line {
-      font-family: var(--kdr-font-serif);
-      font-style: italic;
-      font-weight: 400;
-      font-size: 1.12em;
-      letter-spacing: -0.015em;
-      color: var(--kdr-accent);
-      display: inline-block;
-      padding-inline: 2px;
-    }
-    .hero-sub {
-      font-size: clamp(15px, 1.35vw, 17.5px);
-      color: var(--kdr-muted);
-      line-height: 1.65;
-      max-width: 50ch;
-      margin: 0 0 28px;
-    }
-    .rn-inline { color: var(--kdr-text); font-weight: 700; padding-inline: 2px; }
-
-    .hero-cta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      margin-bottom: 30px;
-    }
-    .btn-primary, .btn-ghost {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-height: 48px;
-      padding: 12px 22px;
-      border-radius: 12px;
-      font-family: var(--kdr-font-body);
-      font-size: 13.5px;
-      font-weight: 800;
-      letter-spacing: -0.01em;
-      cursor: pointer;
-      text-decoration: none;
-      transition: box-shadow 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
-    }
-    .btn-primary {
-      background: var(--kdr-accent);
-      color: var(--kdr-accent-ink);
-      border: 1px solid transparent;
-      box-shadow: 0 12px 30px var(--kdr-accent-glow);
-    }
-    .btn-primary:hover { box-shadow: 0 16px 40px var(--kdr-accent-glow); }
-    .btn-ghost {
-      border: 1px solid var(--kdr-line-strong);
-      background: rgba(12, 16, 24, 0.55);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      color: var(--kdr-text);
-    }
-    .btn-ghost:hover { border-color: var(--kdr-accent); background: rgba(255, 255, 255, 0.08); }
-
-    .hero-specs {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, max-content));
-      gap: 10px 22px;
-      padding-top: 18px;
-      border-top: 1px solid var(--kdr-line);
-    }
-    .spec-item { display: flex; flex-direction: column; gap: 2px; }
-    .spec-k { font-family: var(--kdr-font-mono); font-size: 9.5px; color: rgba(243, 244, 246, 0.48); letter-spacing: 0.08em; }
-    .spec-v { font-size: 12.5px; font-weight: 700; color: var(--kdr-text); }
-
-    .spotlight-stage {
-      position: relative;
-      width: 100%;
-      max-width: 500px;
-      justify-self: end;
-      padding: 12px;
-    }
-    .corner-tick {
-      position: absolute;
-      width: 16px;
-      height: 16px;
-      border-color: var(--kdr-accent);
-      border-style: solid;
-      pointer-events: none;
-      opacity: 0.72;
-      z-index: 4;
-    }
-    .corner-tick.tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
-    .corner-tick.tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
-    .corner-tick.bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
-    .corner-tick.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
-
-    .spotlight-float-badge {
-      position: absolute;
-      top: -6px;
-      right: 26px;
-      z-index: 6;
-      padding: 5px 10px;
-      border-radius: 6px;
-      background: var(--kdr-accent);
-      color: var(--kdr-accent-ink);
-      font-family: var(--kdr-font-mono);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      box-shadow: 0 10px 26px var(--kdr-accent-glow);
-      pointer-events: none;
-    }
-
-    .spotlight-card {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      min-width: 0;
-      border-radius: 18px;
-      overflow: hidden;
-      border: 1px solid var(--kdr-line-strong);
-      background: rgba(11, 15, 22, var(--kdr-glass-alpha));
-      backdrop-filter: blur(var(--kdr-glass-blur)) saturate(150%);
-      -webkit-backdrop-filter: blur(var(--kdr-glass-blur)) saturate(150%);
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.56);
-      cursor: pointer;
-    }
-    .spot-media {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      overflow: hidden;
-      background: #0a0f16;
-    }
-    .spot-media::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: 2;
-      background: linear-gradient(to top, rgba(8, 11, 16, 0.85) 0%, transparent 48%);
-      pointer-events: none;
-    }
-    .spot-media-inner { width: 100%; height: 100%; will-change: transform; }
-    .spotlight-card img {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transition: transform 0.65s var(--kdr-ease-out);
-    }
-    .spotlight-card:hover img { transform: scale(1.06); }
-    .spot-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 2; }
-    .spot-meta { display: inline-block; font-family: var(--kdr-font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--kdr-accent); }
-    .spot-body h2 { margin: 0; font-family: var(--kdr-font-display); font-size: clamp(21px, 2.2vw, 27px); font-weight: 800; letter-spacing: -0.03em; }
-    .spot-body p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--kdr-muted); }
-    .spot-foot {
-      margin-top: 8px;
-      padding-top: 10px;
-      border-top: 1px dashed var(--kdr-line);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-family: var(--kdr-font-mono);
-      font-size: 10.5px;
-      color: var(--kdr-accent);
-    }
-
-    /* ================= SEAM BRIDGE & MARQUEE ================= */
-    .kdr-seam-bridge {
-      position: relative;
-      z-index: 6;
-      overflow-x: clip;
-      padding-block: 10px 6px;
-      background: linear-gradient(to bottom, transparent 0%, var(--kdr-ed-bg) 52%, var(--kdr-ed-bg) 100%);
-    }
-    .marquee-wrap {
-      position: relative;
-      overflow: hidden;
-      margin: 0 -18px;
-      padding: 13px 0;
-      border-block: 1px solid var(--kdr-line-strong);
-      background: var(--kdr-ed-band);
-      box-shadow: 0 -14px 36px rgba(5, 7, 10, 0.72), 0 14px 34px rgba(0, 0, 0, 0.45);
-      transform: rotate(-0.55deg);
-      transition: transform 0.35s var(--kdr-ease-out);
-      white-space: nowrap;
-      will-change: transform;
-    }
-    .marquee-track {
-      display: inline-flex;
-      align-items: center;
-      gap: 32px;
-      padding-right: 32px;
-      font-family: var(--kdr-font-mono);
-      font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      color: rgba(243, 244, 246, 0.78);
-      animation: kdrMarq 26s linear infinite;
-      will-change: transform;
-    }
-    .marquee-track span strong { color: var(--kdr-accent); font-weight: 700; }
-    .marquee-wrap:hover .marquee-track { animation-play-state: paused; }
-    @keyframes kdrMarq {
-      from { transform: translateX(0); }
-      to { transform: translateX(-50%); }
-    }
-
-    /* ================= LOWER EDITORIAL ZONE ================= */
-    #kdrLowerEditorial {
-      position: relative;
-      z-index: 2;
-      background-color: var(--kdr-ed-bg);
-      isolation: isolate;
-    }
-    .kdr-ed-bg-layer {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      overflow: hidden;
-      pointer-events: none;
-      background-color: var(--kdr-ed-bg);
-      background-image:
-        linear-gradient(to right, var(--kdr-ed-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--kdr-ed-line) 1px, transparent 1px),
-        radial-gradient(circle at 0 0, var(--kdr-ed-dot) 1.05px, transparent 1.25px),
-        linear-gradient(128deg, rgba(255, 255, 255, 0.022) 0%, transparent 34%, transparent 66%, rgba(255, 255, 255, 0.014) 100%);
-      background-size: 96px 96px, 96px 96px, 192px 192px, 100% 100%;
-      background-position: -1px -1px, -1px -1px, -1px -1px, 0 0;
-    }
-    .kdr-ed-bg-layer::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.35px);
-      background-size: 16px 16px;
-      opacity: 0.42;
-      mask-image:
-        radial-gradient(circle at 96% 18%, #000 0%, transparent 34%),
-        radial-gradient(circle at 3% 76%, #000 0%, transparent 28%);
-      -webkit-mask-image:
-        radial-gradient(circle at 96% 18%, #000 0%, transparent 34%),
-        radial-gradient(circle at 3% 76%, #000 0%, transparent 28%);
-    }
-    .kdr-ed-bg-layer::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-      background-repeat: repeat;
-      background-size: 180px 180px;
-      opacity: 0.045;
-      mix-blend-mode: overlay;
-    }
-    .kdr-ed-corner-tint {
-      position: absolute;
-      inset: 0;
-      background:
-        radial-gradient(circle at 100% 0%, rgba(200, 255, 46, 0.055) 0%, transparent 32%),
-        linear-gradient(to bottom, var(--kdr-ed-band) 0px, transparent 150px);
-      background:
-        radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--kdr-accent) 6%, transparent) 0%, transparent 32%),
-        linear-gradient(to bottom, var(--kdr-ed-band) 0px, transparent 150px);
-    }
-    .kdr-ed-rails {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 50%;
-      width: min(1440px, calc(100% - 24px));
-      transform: translateX(-50%);
-      border-inline: 1px solid rgba(244, 245, 247, 0.06);
-    }
-    .kdr-ed-rails::before,
-    .kdr-ed-rails::after {
-      content: "+";
-      position: absolute;
-      font-family: var(--kdr-font-mono);
-      font-size: 13px;
-      line-height: 1;
-      color: var(--kdr-accent);
-      opacity: 0.55;
-    }
-    .kdr-ed-rails::before { top: 28px; left: -5px; }
-    .kdr-ed-rails::after { top: 28px; right: -5px; }
-
-    .kdr-ed-mark {
-      position: absolute;
-      font-family: var(--kdr-font-mono);
-      font-size: 9.5px;
-      letter-spacing: 0.16em;
-      color: rgba(243, 244, 246, 0.24);
-      user-select: none;
-    }
-    .kdr-ed-mark.m1 { top: 18px; left: max(20px, calc(50% - 700px)); }
-    .kdr-ed-mark.m2 { top: 18px; right: max(20px, calc(50% - 700px)); }
-    .kdr-ed-mark.m3 { top: 52%; left: 10px; writing-mode: vertical-rl; transform: rotate(180deg); opacity: 0.18; }
-
-    .kdr-ed-wm {
-      position: absolute;
-      font-family: var(--kdr-font-display);
-      font-weight: 800;
-      font-size: clamp(78px, 14.5vw, 220px);
-      letter-spacing: -0.045em;
-      line-height: 0.86;
-      color: transparent;
-      -webkit-text-stroke: 1px rgba(244, 245, 247, 0.048);
-      white-space: nowrap;
-      user-select: none;
-      will-change: transform;
-    }
-    .kdr-ed-wm.wm-feat { top: 60px; left: clamp(12px, 2.6vw, 40px); }
-    .kdr-ed-wm.wm-cat { top: 44%; right: clamp(-30px, -1vw, 10px); }
-    .kdr-ed-wm.wm-end { bottom: 48px; left: clamp(10px, 3vw, 48px); font-size: clamp(58px, 10vw, 142px); }
-
-    body.lite .kdr-ed-bg-layer::before,
-    body.lite .kdr-ed-bg-layer::after,
-    body.lite .kdr-ed-wm,
-    body.lite .kdr-ed-mark { display: none; }
-
-    #kdrLowerEditorial > .pin-spacer,
-    #kdrLowerEditorial > section,
-    #kdrLowerEditorial > #kdrContinueSection,
-    #kdrLowerEditorial .pin-spacer > #featuredSection {
-      position: relative;
-      z-index: 2;
-      background: transparent !important;
-    }
-
-    /* ================= SECTIONS & SHOWCASE ================= */
-    .section-block {
-      position: relative;
-      max-width: min(1440px, 100%);
-      margin: 0 auto;
-      padding: clamp(32px, 4.8vw, 64px) clamp(16px, 3.2vw, 44px);
-    }
-    .section-head, .catalog-head {
-      position: relative;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 16px;
-      margin-bottom: 24px;
-      padding-bottom: 16px;
-    }
-    .section-head::before, .catalog-head::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 1px;
-      background: var(--kdr-line-strong);
-      transform-origin: left center;
-      transform: scaleX(var(--kdr-rule-scale, 1));
-    }
-    .section-head::after, .catalog-head::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -5px;
-      height: 5px;
-      pointer-events: none;
-      background: repeating-linear-gradient(-45deg, rgba(244, 245, 247, 0.09) 0 1px, transparent 1px 6px);
-      mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.45) 42%, transparent 96%);
-      -webkit-mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.45) 42%, transparent 96%);
-    }
-    .section-head h2 {
-      margin: 4px 0 0;
-      font-family: var(--kdr-font-display);
-      font-size: clamp(24px, 3.4vw, 38px);
-      font-weight: 800;
-      letter-spacing: -0.035em;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-    .count-pill {
-      font-family: var(--kdr-font-mono);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 6px;
-      background: rgba(200, 255, 46, 0.12);
-      background: color-mix(in srgb, var(--kdr-accent) 12%, transparent);
-      color: var(--kdr-accent);
-      border: 1px solid var(--kdr-accent);
-      border: 1px solid color-mix(in srgb, var(--kdr-accent) 42%, transparent);
-    }
-
-    #featuredSection { overflow-x: clip; }
-    .hz-meta { display: flex; align-items: center; gap: 12px; font-family: var(--kdr-font-mono); font-size: 11px; color: var(--kdr-muted); }
-    .hz-bar { width: 110px; height: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
-    .hz-bar-fill { height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0.18); background: var(--kdr-accent); box-shadow: 0 0 12px var(--kdr-accent-glow); }
-
-    .featured-viewport {
-      width: 100%;
-      overflow-x: auto;
-      overflow-y: visible;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
-      padding-block: 8px 14px;
-      cursor: grab;
-    }
-    .featured-viewport.is-pinned { overflow: hidden; cursor: default; }
-    .featured-viewport.is-dragging { cursor: grabbing; user-select: none; }
-    .featured-viewport::-webkit-scrollbar { display: none; }
-
-    .featured-strip {
-      display: flex;
-      flex-wrap: nowrap;
-      gap: 18px;
-      width: max-content;
-      min-width: 100%;
-      will-change: transform;
-    }
-    .featured-strip > * {
-      flex: 0 0 clamp(268px, 28vw, 372px);
-      border-radius: 16px !important;
-      border: 1px solid var(--kdr-line) !important;
-      background: rgba(14, 16, 20, var(--kdr-glass-alpha)) !important;
-      overflow: hidden;
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
-    }
-    .featured-strip > *:hover { border-color: var(--kdr-accent) !important; box-shadow: 0 22px 46px rgba(0, 0, 0, 0.52); }
-    .featured-strip img {
-      display: block;
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      object-fit: cover;
-      user-select: none;
-      -webkit-user-drag: none;
-      transition: transform 0.55s var(--kdr-ease-out);
-    }
-    .featured-strip > *:hover img { transform: scale(1.045); }
-
-    /* ================= CATALOG GRID ================= */
-    .catalog-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    #searchInput {
-      min-width: min(290px, 72vw);
-      min-height: 42px;
-      padding: 9px 16px;
-      border-radius: 10px;
-      border: 1px solid var(--kdr-line-strong);
-      background: rgba(10, 12, 16, 0.92);
-      color: var(--kdr-text);
-      font-family: var(--kdr-font-body);
-      font-size: 13px;
-      outline: none;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    #searchInput:focus {
-      border-color: var(--kdr-accent);
-      box-shadow: 0 0 0 3px rgba(200, 255, 46, 0.16);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--kdr-accent) 18%, transparent);
-    }
-    .category-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
-    .category-bar button, .cat-chip, .cat-pill {
-      padding: 8px 14px;
+    .brand-mark {
+      width: 30px;
+      height: 30px;
       border-radius: 8px;
-      border: 1px solid var(--kdr-line);
-      background: rgba(14, 16, 21, 0.85);
-      color: var(--kdr-muted);
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.22s var(--kdr-ease-spring), border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-    }
-    .category-bar button:hover { border-color: var(--kdr-line-strong); color: var(--kdr-text); transform: translateY(-2px); }
-
-    .game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 16px; }
-    .game-grid > * {
-      border-radius: 14px !important;
-      border: 1px solid var(--kdr-line) !important;
-      background: rgba(14, 16, 20, var(--kdr-glass-alpha)) !important;
-      overflow: hidden;
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
-    }
-    .game-grid > *:hover {
-      border-color: var(--kdr-accent) !important;
-      border-color: color-mix(in srgb, var(--kdr-accent) 72%, transparent) !important;
-      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
-    }
-    .game-grid img {
-      display: block;
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      object-fit: cover;
-      transition: transform 0.5s var(--kdr-ease-out);
-    }
-    .game-grid > *:hover img { transform: scale(1.045); }
-
-    .empty, .empty-state {
-      padding: 36px 20px;
-      text-align: center;
-      border-radius: 14px;
-      border: 1px dashed var(--kdr-line-strong);
-      background: rgba(12, 14, 18, 0.7);
-      color: var(--kdr-muted);
-      font-family: var(--kdr-font-mono);
-      font-size: 13px;
-    }
-    .load-more-wrap { display: flex; justify-content: center; margin-top: 30px; }
-    .load-more {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      min-height: 48px;
-      padding: 12px 28px;
-      border-radius: 12px;
-      border: 1px solid var(--kdr-line-strong);
-      background: rgba(14, 16, 20, 0.9);
-      color: var(--kdr-text);
-      font-family: var(--kdr-font-mono);
-      font-size: 12.5px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      cursor: pointer;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
-      transition: border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
-    }
-    .load-more:hover { border-color: var(--kdr-accent); color: var(--kdr-accent); box-shadow: 0 16px 40px var(--kdr-accent-glow); }
-
-    /* ================= FOOTER ================= */
-    .site-footer {
-      position: relative;
-      z-index: 2;
-      width: 100%;
-      background-color: var(--kdr-ed-band);
-      border-top: 1px solid var(--kdr-line-strong);
-      color: var(--kdr-muted);
-      font-size: 13px;
-    }
-    .site-footer::before {
-      content: "";
-      display: block;
-      width: 100%;
-      height: 5px;
-      background: repeating-linear-gradient(-45deg, rgba(244, 245, 247, 0.07) 0 1px, transparent 1px 7px);
-      border-bottom: 1px solid rgba(244, 245, 247, 0.06);
-    }
-    .footer-inner {
-      max-width: min(1440px, 100%);
-      margin: 0 auto;
-      padding: 26px clamp(16px, 3.2vw, 44px) 42px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-    .footer-inner p { margin: 0; }
-    .footer-meta { font-family: var(--kdr-font-mono); font-size: 11px; color: rgba(243, 244, 246, 0.5); }
-
-    /* ================= CHAPTER RAIL, BACK TOP, CURSOR ================= */
-    #kdrChapterRail {
-      position: fixed;
-      right: 16px;
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 420;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 8px 6px;
-      border-radius: 999px;
-      border: 1px solid var(--kdr-line);
-      background: rgba(8, 10, 14, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-    #kdrChapterRail button {
-      border: none;
-      background: transparent;
-      color: rgba(243, 244, 246, 0.45);
-      font-family: var(--kdr-font-mono);
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      padding: 4px 5px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
-    }
-    #kdrChapterRail button.active {
-      color: var(--kdr-accent-ink);
-      background: var(--kdr-accent);
-      box-shadow: 0 0 12px var(--kdr-accent-glow);
-    }
-    #kdrChapterRail button:hover:not(.active) { color: var(--kdr-text); transform: scale(1.08); }
-    body.kdr-modal-open #kdrChapterRail { display: none !important; }
-    @media (max-width: 1180px) { #kdrChapterRail { display: none !important; } }
-
-    #kdrBackTop {
-      position: fixed;
-      right: 18px;
-      bottom: 20px;
-      z-index: 450;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 9px 13px;
-      border-radius: 999px;
-      border: 1px solid var(--kdr-line-strong);
-      background: rgba(10, 12, 16, 0.88);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      color: var(--kdr-text);
-      font-family: var(--kdr-font-mono);
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      opacity: 0;
-      transform: translateY(14px);
-      pointer-events: none;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-      transition: opacity 0.25s ease, transform 0.25s var(--kdr-ease-out), border-color 0.2s ease, color 0.2s ease;
-    }
-    #kdrBackTop.is-visible { opacity: 1; transform: translateY(0); pointer-events: auto; }
-    #kdrBackTop:hover { border-color: var(--kdr-accent); color: var(--kdr-accent); }
-    body.kdr-modal-open #kdrBackTop,
-    body.kdr-mini-active #kdrBackTop { display: none !important; }
-    @media (max-width: 820px) {
-      #kdrBackTop { bottom: calc(78px + env(safe-area-inset-bottom)); right: 12px; padding: 8px 11px; }
-    }
-
-    #kdrCursor {
-      position: fixed;
-      top: 0;
-      left: 0;
-      z-index: 9000;
-      pointer-events: none;
-      width: 26px;
-      height: 26px;
-      margin: -13px 0 0 -13px;
-      border-radius: 50%;
-      border: 1.5px solid var(--kdr-accent);
-      opacity: 0;
+      background: var(--accent);
+      color: #070a0d;
       display: grid;
       place-items: center;
-      font-family: var(--kdr-font-mono);
-      font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--kdr-accent-ink);
-      transition: width 0.2s var(--kdr-ease-out), height 0.2s var(--kdr-ease-out), margin 0.2s var(--kdr-ease-out), background-color 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
-      will-change: transform;
-    }
-    #kdrCursor.is-on { opacity: 0.7; }
-    #kdrCursor.is-link { width: 38px; height: 38px; margin: -19px 0 0 -19px; opacity: 0.85; }
-    #kdrCursor.is-play {
-      width: 56px;
-      height: 56px;
-      margin: -28px 0 0 -28px;
-      background: var(--kdr-accent);
-      border-color: transparent;
-      opacity: 0.94;
-      box-shadow: 0 0 24px var(--kdr-accent-glow);
-    }
-    #kdrCursor span { opacity: 0; transition: opacity 0.14s ease; }
-    #kdrCursor.is-play span { opacity: 1; }
-    body.lite #kdrCursor,
-    body.kdr-modal-open #kdrCursor { display: none !important; }
-    @media (hover: none), (pointer: coarse) { #kdrCursor { display: none !important; } }
-
-    /* ================= PLAY MODAL & UPGRADED MABAR MODAL ================= */
-    .modal:not(.kdr-mini) {
-      position: fixed;
-      inset: 0;
-      z-index: 9500;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: clamp(10px, 2.6vw, 18px);
-    }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 4, 8, 0.82);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      z-index: 1;
-    }
-    .modal-shell {
-      position: relative;
-      z-index: 2;
-      width: min(1140px, 100%);
-      max-height: 92dvh;
-      display: flex;
-      flex-direction: column;
-      border-radius: 18px;
-      overflow: hidden;
-      background: rgba(9, 13, 20, 0.96);
-      border: 1px solid var(--kdr-line-strong);
-      box-shadow: 0 32px 88px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    }
-    .modal-bar {
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 11px 14px;
-      border-bottom: 1px solid var(--kdr-line);
-      background: rgba(6, 9, 14, 0.72);
-    }
-    .modal-info { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
-    .modal-info h3 {
-      margin: 0;
-      font-family: var(--kdr-font-display);
       font-size: 15px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .modal-meta {
-      font-family: var(--kdr-font-mono);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      color: var(--kdr-accent);
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(200, 255, 46, 0.1);
-      border: 1px solid rgba(200, 255, 46, 0.3);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .modal-meta.is-warn {
-      color: var(--kdr-warn);
-      background: rgba(251, 191, 36, 0.12);
-      border-color: rgba(251, 191, 36, 0.35);
-    }
-    .modal-meta.is-ok {
-      color: var(--kdr-ok);
-      background: rgba(54, 230, 121, 0.12);
-      border-color: rgba(54, 230, 121, 0.35);
-    }
-    .modal-btns {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-      overflow-x: auto;
-      scrollbar-width: none;
-      max-width: 68%;
-    }
-    .modal-btns::-webkit-scrollbar { display: none; }
-    .frame-stage { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-    .frame-box { flex: 1 1 auto; width: 100%; min-height: 0; }
-    #playModal:not(.kdr-mini) .frame-box {
-      height: clamp(220px, 68vh, 760px);
-      height: clamp(220px, 68dvh, 760px);
-      min-height: 0;
-    }
-    #gameFrame { display: block; width: 100%; height: 100%; border: 0; background: #000; }
-    .modal-ctrl {
-      flex-shrink: 0;
-      padding: 8px 14px;
-      font-family: var(--kdr-font-mono);
-      font-size: 11px;
-      color: var(--kdr-muted);
-      border-top: 1px solid var(--kdr-line);
+      box-shadow: 0 0 18px rgba(200, 255, 46, 0.32);
     }
 
-    /* ================= MABAR LOBBY ORDER FIX + UPGRADED ROOM CARD ================= */
-    .mabar-shell { width: min(680px, 100%); }
-    .mabar-body {
-      padding: clamp(14px, 3vw, 20px);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch;
-      min-height: 0;
-    }
-    /* Pastikan urutan visual selalu: 1. Kartu Kode -> 2. Form & Status -> 3. Warning -> 4. Tombol Aksi Utama */
-    .mabar-body > .mabar-code-row { order: 1 !important; }
-    .mabar-body > #mabarLobbyContent { order: 2 !important; }
-    .mabar-body > :not(.mabar-code-row):not(.kdr-mabar-warn):not(.mabar-actions) { order: 2; }
-    .mabar-body > .kdr-mabar-warn { order: 3 !important; }
-    .mabar-body > .mabar-actions { order: 4 !important; }
-    #mabarLobbyContent:empty { display: none; }
+    .brand .dot { color: var(--accent); }
 
-    .mabar-code-row.kdr-code-card {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 12px;
-      padding: 14px 16px;
-      border-radius: 14px;
-      background:
-        radial-gradient(circle at 100% 0%, rgba(200, 255, 46, 0.08), transparent 55%),
-        rgba(255, 255, 255, 0.035);
-      border: 1px solid var(--kdr-line-strong);
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
-    }
-    .mabar-code-row.kdr-code-card.is-active {
-      border-color: rgba(200, 255, 46, 0.52);
-      box-shadow: 0 0 28px rgba(200, 255, 46, 0.08), inset 0 1px 0 rgba(200, 255, 46, 0.14);
-    }
-    .kdr-code-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .kdr-code-label-group {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--kdr-muted);
-    }
-    .kdr-code-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: rgba(243, 244, 246, 0.3);
-      flex-shrink: 0;
-    }
-    .mabar-code-row.is-active .kdr-code-dot {
-      background: var(--kdr-accent);
-      box-shadow: 0 0 10px var(--kdr-accent);
-      animation: kdrPulse 2s ease-in-out infinite;
-    }
-    .kdr-sec-pill {
+    .sys-pill {
       display: inline-flex;
       align-items: center;
-      padding: 2px 7px;
+      gap: 7px;
+      padding: 5px 10px;
       border-radius: 999px;
-      font-family: var(--kdr-font-mono);
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      border: 1px solid var(--kdr-line);
-      color: var(--kdr-muted);
-      background: rgba(255, 255, 255, 0.04);
-    }
-    .kdr-sec-pill.is-strong { color: #a7f3c6; border-color: rgba(54, 230, 121, 0.45); background: rgba(54, 230, 121, 0.12); }
-    .kdr-sec-pill.is-med { color: #fde68a; border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.12); }
-    .kdr-sec-pill.is-weak { color: #fecaca; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
-
-    .kdr-code-value {
-      font-family: var(--kdr-font-mono);
-      font-size: clamp(19px, 5vw, 24px);
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      color: var(--kdr-accent);
-      background: rgba(0, 0, 0, 0.32);
-      padding: 5px 12px;
-      border-radius: 9px;
-      border: 1px dashed rgba(200, 255, 46, 0.34);
-      user-select: all;
-      cursor: pointer;
-      line-height: 1.2;
-      max-width: 100%;
-      overflow-wrap: anywhere;
-    }
-    .kdr-code-value.is-empty {
-      color: rgba(243, 244, 246, 0.4);
-      border-color: var(--kdr-line);
-      user-select: none;
-    }
-    .kdr-code-tools {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-    }
-    .kdr-mini-act {
-      flex: 1 1 auto;
-      min-height: 34px;
-      padding: 6px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--kdr-line);
-      background: rgba(255, 255, 255, 0.045);
-      color: var(--kdr-text);
-      font-family: var(--kdr-font-mono);
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      white-space: nowrap;
-      transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-    }
-    .kdr-mini-act:hover:not(:disabled) {
-      border-color: var(--kdr-accent);
-      background: rgba(200, 255, 46, 0.09);
-      color: var(--kdr-accent);
-    }
-    .kdr-mini-act:disabled { opacity: 0.42; cursor: not-allowed; }
-    .kdr-mini-act.is-accent {
-      border-color: rgba(200, 255, 46, 0.42);
-      color: var(--kdr-accent);
-    }
-
-    .kdr-mabar-warn {
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px dashed rgba(251, 191, 36, 0.5);
+      border: 1px solid rgba(251, 191, 36, 0.38);
       background: rgba(251, 191, 36, 0.1);
       color: #fde68a;
-      font-family: var(--kdr-font-mono);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+
+    .pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--warn);
+      box-shadow: 0 0 10px var(--warn);
+      animation: blink 1.8s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.75); }
+    }
+
+    main {
+      position: relative;
+      z-index: 2;
+      flex: 1 0 auto;
+      width: min(1040px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: clamp(28px, 6vw, 64px) 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+      gap: clamp(20px, 4vw, 44px);
+      align-items: center;
+    }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      font-family: var(--font-mono);
       font-size: 11px;
-      line-height: 1.45;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      text-transform: uppercase;
     }
 
-    .mabar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .kdr-mabar-btn {
-      flex: 1 1 180px;
-      min-height: 44px;
-      padding: 10px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--kdr-line-strong);
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--kdr-text);
-      font-size: 13px;
+    h1 {
+      margin: 0 0 18px;
+      font-family: var(--font-display);
+      font-size: clamp(38px, 7vw, 72px);
       font-weight: 800;
-      cursor: pointer;
-      transition: filter 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+      line-height: 0.96;
+      letter-spacing: -0.04em;
     }
-    .kdr-mabar-btn.primary {
-      background: var(--kdr-accent);
-      color: var(--kdr-accent-ink);
-      border-color: transparent;
-      box-shadow: 0 8px 24px var(--kdr-accent-glow);
-    }
-    .kdr-mabar-btn:hover { filter: brightness(1.06); border-color: var(--kdr-accent); }
-    .kdr-mabar-btn:active { transform: scale(0.98); }
 
-    /* ================= TOAST HOST ================= */
-    #kdrToastHost {
-      position: fixed;
-      left: 50%;
-      bottom: calc(22px + env(safe-area-inset-bottom));
-      transform: translateX(-50%);
-      z-index: 9950;
+    h1 em {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 400;
+      font-size: 1.1em;
+      letter-spacing: -0.01em;
+      color: var(--accent);
+    }
+
+    .lead {
+      margin: 0 0 24px;
+      font-size: clamp(14.5px, 1.5vw, 16.5px);
+      line-height: 1.65;
+      color: var(--muted);
+      max-width: 48ch;
+    }
+
+    .progress-wrap {
+      margin-bottom: 24px;
+      max-width: 440px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .progress-meta strong {
+      color: var(--accent);
+      font-size: 12px;
+    }
+
+    .progress-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), var(--ok));
+      box-shadow: 0 0 14px rgba(200, 255, 46, 0.45);
+      transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.16s ease, border-color 0.2s ease, filter 0.2s ease;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      border: 1px solid transparent;
+      background: var(--accent);
+      color: #070a0d;
+      box-shadow: 0 10px 26px rgba(200, 255, 46, 0.26);
+    }
+
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    .btn-ghost {
+      border: 1px solid var(--line-strong);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+    }
+
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Panel kanan editorial */
+    .status-panel {
+      position: relative;
+      padding: 20px;
+      border-radius: 16px;
+      border: 1px solid var(--line-strong);
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .corner {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-color: var(--accent);
+      border-style: solid;
+      opacity: 0.75;
+      pointer-events: none;
+    }
+    .corner.tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; border-top-left-radius: 16px; }
+    .corner.br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; border-bottom-right-radius: 16px; }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px dashed var(--line-strong);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .eta-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid var(--line);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .eta-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    .eta-value {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+    }
+
+    .task-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      pointer-events: none;
-      width: min(92vw, 420px);
-    }
-    .kdr-toast {
-      padding: 9px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--kdr-line-strong);
-      background: rgba(8, 11, 16, 0.94);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      color: var(--kdr-text);
-      font-family: var(--kdr-font-mono);
-      font-size: 11.5px;
-      line-height: 1.4;
-      text-align: center;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-      animation: kdrToastIn 0.25s var(--kdr-ease-out);
-    }
-    .kdr-toast.is-ok { border-color: rgba(54, 230, 121, 0.55); color: #a7f3c6; }
-    .kdr-toast.is-warn { border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
-    .kdr-toast.is-danger { border-color: rgba(248, 113, 113, 0.6); color: #fecaca; }
-    @keyframes kdrToastIn {
-      from { opacity: 0; transform: translateY(10px) scale(0.96); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
+      gap: 9px;
     }
 
-    /* ================= RESPONSIVE & REDUCED MOTION ================= */
-    @media (max-width: 960px) {
-      .hero { grid-template-columns: minmax(0, 1fr); padding-top: 28px; }
-      .spotlight-stage { max-width: 100%; justify-self: stretch; padding: 10px 8px; }
-      .hero-specs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .featured-strip > * { flex: 0 0 clamp(240px, 74vw, 310px); }
-      .kdr-nav-pct { display: none; }
+    .task-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.025);
+      font-size: 12.5px;
+      color: rgba(243, 244, 246, 0.9);
     }
+
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 3px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
+
+    .badge.done {
+      color: #a7f3c6;
+      border-color: rgba(54, 230, 121, 0.42);
+      background: rgba(54, 230, 121, 0.12);
+    }
+
+    .badge.wip {
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.42);
+      background: rgba(251, 191, 36, 0.12);
+    }
+
+    .safe-note {
+      margin: 14px 0 0;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    footer {
+      position: relative;
+      z-index: 2;
+      width: min(1040px, calc(100% - 28px));
+      margin: 0 auto 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: rgba(243, 244, 246, 0.48);
+    }
+
     @media (max-width: 820px) {
-      #topbar { border-radius: 16px; flex-wrap: wrap; gap: 8px; padding: 9px 12px; }
-      #topbar.is-scrolled { border-radius: 16px; padding: 8px 12px; }
-      .top-actions { width: 100%; justify-content: flex-start; }
-      .hero h1 { font-size: clamp(36px, 11vw, 52px); }
-      .game-grid { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; }
-      .kdr-ed-mark { display: none; }
-      .modal-bar { flex-wrap: wrap; }
-      .modal-btns { max-width: 100%; width: 100%; justify-content: flex-start; }
-      #kdrToastHost { bottom: calc(74px + env(safe-area-inset-bottom)); }
+      main { grid-template-columns: minmax(0, 1fr); padding: 24px 0 36px; }
+      .status-panel { padding: 16px; }
+      .actions .btn { flex: 1 1 auto; }
     }
+
     @media (prefers-reduced-motion: reduce) {
-      .marquee-track, .kdr-live-dot, .mabar-code-row.is-active .kdr-code-dot { animation: none !important; }
-      .kdr-fx-card { transform: none !important; }
-      .kdr-fx-card::before, .kdr-fx-card::after { display: none !important; }
-      #vanta-bg, #kdrCursor { display: none !important; }
-      .reveal-hero, .reveal-block, #gameGrid > * { opacity: 1 !important; transform: none !important; }
+      .pulse { animation: none; }
+      .progress-fill { transition: none; }
     }
   </style>
 </head>
 <body>
-  <!-- Upper Atmosphere Zone -->
-  <div id="kdrHeroAtmosphere" aria-hidden="true">
-    <div id="vanta-bg"></div>
-    <div class="kdr-grid-veil"></div>
-    <div class="bg-orb orb-a" data-parallax="-0.14"></div>
-    <div class="bg-orb orb-b" data-parallax="0.18"></div>
-    <div class="kdr-grain"></div>
-    <div class="kdr-hero-fade"></div>
-  </div>
+  <div class="rails" aria-hidden="true"></div>
 
-  <!-- Anti-frame/clickjacking notice (untuk GitHub Pages yang tidak mendukung header X-Frame-Options) -->
-  <div id="kdrFrameWarn" class="kdr-frame-warn hidden" role="alert">
-    <span>Halaman ini sedang dimuat di dalam frame pihak ketiga.</span>
-    <a id="kdrFrameBreakout" href="#" target="_blank" rel="noopener noreferrer">Buka Halaman Penuh ↗</a>
-  </div>
-
-  <!-- Local file:// protocol warning -->
-  <div id="protocolWarn" class="protocol-warn hidden" role="alert">
-    Beberapa fitur &amp; katalog JSON butuh server lokal (<code>http://localhost</code>) atau GitHub Pages agar jalan penuh.
-  </div>
-
-  <!-- Sticky Smart Liquid Glass Header -->
-  <header id="topbar">
-    <a href="#hero" id="logoHome" class="logo" aria-label="Beranda KADRA. Arcade">
-      <span class="logo-mark magnetic">K</span>
-      <span class="logo-text">KADRA<span class="dot">.</span></span>
-      <span class="kdr-nav-pct" id="kdrScrollBadge" aria-hidden="true">
-        <span class="kdr-live-dot"></span>
-        <span id="kdrScrollPct">00 // 00%</span>
-      </span>
-    </a>
-
-    <nav class="top-actions" aria-label="Aksi utama">
-      <button type="button" id="btnMabar" class="nav-pill volt magnetic">Mabar</button>
-      <button type="button" id="btnHistory" class="nav-pill">Riwayat</button>
-      <button type="button" id="btnFavorites" class="nav-pill">Favorit</button>
-      <button type="button" id="btnRandom" class="nav-pill magnetic">Acak Game</button>
-      <button type="button" id="btnVisual" class="nav-pill" title="Ganti mode FX / Lite">FX On</button>
-    </nav>
-
-    <div class="topbar-progress-clip" aria-hidden="true">
-      <div id="scrollProgress"></div>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">K</span>
+      <span>KADRA<span class="dot">.</span></span>
     </div>
+    <span class="sys-pill">
+      <span class="pulse" aria-hidden="true"></span>
+      <span>SYS // MAINTENANCE</span>
+    </span>
   </header>
 
   <main>
-    <section id="hero" class="hero">
-      <div class="hero-watermark" data-parallax-x="140" aria-hidden="true">ARCADE</div>
+    <section>
+      <p class="eyebrow">00 // UPGRADE SEDANG BERJALAN</p>
+      <h1>Sedang<br /><em>Diperbarui.</em></h1>
+      <p class="lead" id="maintDesc">
+        KADRA Arcade ditutup sementara untuk perbaikan Lobi Mabar Online, sinkronisasi kode room, dan peningkatan keamanan. Data favorit serta riwayat di browser kamu tetap aman.
+      </p>
 
-      <div class="hero-copy">
-        <div class="eyebrow-row reveal-hero">
-          <p class="section-eyebrow">00 // DARK EDITORIAL ARCADE</p>
-          <span class="hero-chip">PC &amp; HP · 60 FPS</span>
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span>PROGRES PEMBARUAN</span>
+          <strong id="progressPct">0%</strong>
         </div>
-
-        <h1 class="reveal-hero">
-          Main Cepat,<br />
-          <span class="accent-line" id="rnHeroWord">Tanpa Ribet.</span>
-        </h1>
-
-        <p class="hero-sub reveal-hero">
-          Portal game browser <span class="rn-inline" id="rnSubWord">tanpa install</span> dengan tampilan editorial gelap,
-          mode theater, mini player mengambang, dan lobi mabar online WebRTC.
-        </p>
-
-        <div class="hero-cta reveal-hero">
-          <button type="button" id="btnHeroPlay" class="btn-primary magnetic">
-            <span class="mag-inner">▶ Mainkan Spotlight</span>
-          </button>
-          <a href="#katalog" class="btn-ghost magnetic">
-            <span class="mag-inner">Jelajahi Katalog ↓</span>
-          </a>
-        </div>
-
-        <div class="hero-specs reveal-hero" aria-label="Fitur utama">
-          <div class="spec-item"><span class="spec-k">01 / AKSES</span><span class="spec-v">Instan 0 MB</span></div>
-          <div class="spec-item"><span class="spec-k">02 / MULTI</span><span class="spec-v">Mabar WebRTC</span></div>
-          <div class="spec-item"><span class="spec-k">03 / KONTROL</span><span class="spec-v">Stik &amp; Sentuh</span></div>
-          <div class="spec-item"><span class="spec-k">04 / KEAMANAN</span><span class="spec-v">CSPRNG &amp; Guard</span></div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
         </div>
       </div>
 
-      <div class="spotlight-stage reveal-hero" data-parallax="-0.08">
-        <span class="corner-tick tl" aria-hidden="true"></span>
-        <span class="corner-tick tr" aria-hidden="true"></span>
-        <span class="corner-tick bl" aria-hidden="true"></span>
-        <span class="corner-tick br" aria-hidden="true"></span>
-        <span class="spotlight-float-badge" data-parallax="-0.04">★ SPOTLIGHT // 01</span>
-
-        <article id="spotlightCard" class="spotlight-card kdr-fx-card" tabindex="0" role="button" aria-label="Game spotlight hari ini">
-          <div class="spot-media">
-            <div class="spot-media-inner" data-spot-parallax>
-              <img id="spotImg" src="./icon.svg" alt="Game Spotlight" loading="eager" />
-            </div>
-          </div>
-          <div class="spot-body">
-            <span class="spot-meta" id="spotMeta">SPOTLIGHT HARI INI</span>
-            <h2 id="spotTitle">Memuat Game...</h2>
-            <p id="spotDesc">Pilih game unggulan harian dan langsung gas bermain.</p>
-            <div class="spot-foot">
-              <span>KLIK UNTUK GAS MAIN</span>
-              <span>↗ PLAY NOW</span>
-            </div>
-          </div>
-        </article>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="btnReload">↻ Muat Ulang Status</button>
+        <a class="btn btn-ghost hidden" id="btnContact" href="#" target="_blank" rel="noopener noreferrer">Info Update ↗</a>
       </div>
     </section>
 
-    <div class="kdr-seam-bridge" id="kdrSeamBridge">
-      <section class="marquee-wrap" aria-hidden="true">
-        <div class="marquee-track" id="kdrMarqueeTrack">
-          <span><strong>●</strong> TANPA INSTALL</span>
-          <span><strong>●</strong> HORIZONTAL SHOWCASE</span>
-          <span><strong>●</strong> MABAR ONLINE WEBRTC</span>
-          <span><strong>●</strong> CSPRNG ROOM SHIELD</span>
-          <span><strong>●</strong> SUPPORT GAMEPAD &amp; HP</span>
-          <span><strong>●</strong> LIQUID GLASS + VANTA WEBGL</span>
-          <span><strong>●</strong> TANPA INSTALL</span>
-          <span><strong>●</strong> HORIZONTAL SHOWCASE</span>
-          <span><strong>●</strong> MABAR ONLINE WEBRTC</span>
-          <span><strong>●</strong> CSPRNG ROOM SHIELD</span>
-          <span><strong>●</strong> SUPPORT GAMEPAD &amp; HP</span>
-          <span><strong>●</strong> LIQUID GLASS + VANTA WEBGL</span>
-        </div>
-      </section>
-    </div>
+    <aside class="status-panel" aria-label="Status pemeliharaan">
+      <span class="corner tl" aria-hidden="true"></span>
+      <span class="corner br" aria-hidden="true"></span>
 
-    <div id="kdrLowerEditorial">
-      <div class="kdr-ed-bg-layer" aria-hidden="true">
-        <div class="kdr-ed-corner-tint"></div>
-        <div class="kdr-ed-rails"></div>
-        <span class="kdr-ed-mark m1">ARCHIVE // PRINT-DARK</span>
-        <span class="kdr-ed-mark m2">SYS // 60HZ · SEC</span>
-        <span class="kdr-ed-mark m3">KADRA.ARCADE — ISSUE 02</span>
-        <div class="kdr-ed-wm wm-feat" data-ed-x="72">FEATURED</div>
-        <div class="kdr-ed-wm wm-cat" data-ed-x="-84">ARCHIVE</div>
-        <div class="kdr-ed-wm wm-end" data-ed-x="48">PLAY//NOW</div>
+      <div class="panel-head">
+        <span>STATUS LOG</span>
+        <span id="clockWib">--:--:-- WIB</span>
       </div>
 
-      <section id="featuredSection" class="section-block">
-        <div class="section-head reveal-block">
-          <div>
-            <p class="section-eyebrow" data-scramble>01 // PILIHAN EDITOR</p>
-            <h2>Koleksi <span id="rnFeatWord">HD Ultra</span></h2>
-          </div>
-          <div class="hz-meta" aria-hidden="true">
-            <span id="hzHint">SCROLL →</span>
-            <div class="hz-bar"><div class="hz-bar-fill" id="hzBarFill"></div></div>
-            <span id="hzPct">01</span>
-          </div>
-        </div>
+      <div class="eta-box">
+        <span class="eta-label">ESTIMASI SELESAI</span>
+        <span class="eta-value" id="etaValue">Segera Kembali</span>
+      </div>
 
-        <div class="featured-viewport" id="featuredViewport">
-          <div id="featuredStrip" class="featured-strip"></div>
-        </div>
-      </section>
+      <ul class="task-list" id="taskList"></ul>
 
-      <section id="katalog" class="section-block">
-        <div class="section-head catalog-head reveal-block">
-          <div>
-            <p class="section-eyebrow" data-scramble>02 // ARSIP LENGKAP</p>
-            <h2><span id="rnCatWord">Katalog</span> Game <span id="gameCount" class="count-pill">0</span></h2>
-          </div>
-
-          <div class="catalog-tools">
-            <input id="searchInput" type="search" maxlength="64" placeholder="Cari judul atau genre (Ctrl+K)..." autocomplete="off" aria-label="Cari game" />
-            <button type="button" id="btnResetFilter" class="btn-reset">Reset</button>
-          </div>
-        </div>
-
-        <div id="categoryBar" class="category-bar reveal-block" role="tablist" aria-label="Filter kategori game"></div>
-        <div id="gameGrid" class="game-grid"></div>
-        <div id="emptyState" class="empty empty-state hidden">
-          <p>Tidak ada game yang cocok dengan pencarian atau filter saat ini.</p>
-        </div>
-        <div class="load-more-wrap">
-          <button type="button" id="btnLoadMore" class="load-more magnetic hidden">
-            <span class="mag-inner">Tampilkan Lebih Banyak</span>
-          </button>
-        </div>
-      </section>
-    </div>
+      <p class="safe-note" id="lastChecked">Terakhir dicek: baru saja</p>
+    </aside>
   </main>
 
-  <footer class="site-footer reveal-block">
-    <div class="footer-inner">
-      <p><strong id="rnFootWord">KADRA Arcade</strong> — Portal game browser instan • JANGAN BERHARAP SAMA YG GAK PASTI</p>
-      <span class="footer-meta">JANGAN LUANGKAN WAKTU BUAT YG EMGGA PENTING</span>
-    </div>
+  <footer>
+    <span>KADRA Arcade — Mode Pemeliharaan</span>
+    <span id="buildTag">BUILD // SEC-UPGRADE</span>
   </footer>
 
-  <nav id="kdrChapterRail" aria-label="Navigasi bab halaman">
-    <button type="button" data-jump="#hero" class="active" title="Hero">00</button>
-    <button type="button" data-jump="#featuredSection" title="Pilihan Editor">01</button>
-    <button type="button" data-jump="#katalog" title="Katalog Game">02</button>
-  </nav>
-
-  <button type="button" id="kdrBackTop" aria-label="Kembali ke atas">↑ TOP</button>
-  <div id="kdrCursor" aria-hidden="true"><span>PLAY</span></div>
-  <div id="kdrToastHost" aria-live="polite" aria-atomic="true"></div>
-
-  <!-- Play Modal -->
-  <div id="playModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div id="playBackdrop" class="modal-backdrop"></div>
-    <div id="modalShell" class="modal-shell">
-      <div class="modal-bar">
-        <div class="modal-info">
-          <h3 id="modalTitle">Game</h3>
-          <span id="modalMeta" class="modal-meta">ARCADE</span>
-        </div>
-        <div class="modal-btns">
-          <button type="button" id="btnModalSandbox" class="m-btn" aria-pressed="false" title="Mode Aman: aktifkan isolasi sandbox (matikan jika game menolak jalan)">🛡 Aman</button>
-          <button type="button" id="btnModalFav" class="m-btn" title="Favorit">♡ Favorit</button>
-          <button type="button" id="btnModalReload" class="m-btn" title="Muat Ulang">↻ Muat Ulang</button>
-          <button type="button" id="btnModalTheater" class="m-btn" title="Mode Theater">▭ Theater</button>
-          <a id="btnModalTab" class="m-btn" href="#" target="_blank" rel="noopener noreferrer" title="Buka di tab baru">↗ Tab Baru</a>
-          <button type="button" id="btnModalFull" class="m-btn" title="Fullscreen">⛶ Fullscreen</button>
-          <button type="button" id="btnModalClose" class="m-btn" title="Tutup">✕ Tutup</button>
-        </div>
-      </div>
-
-      <div class="frame-stage">
-        <div id="frameBox" class="frame-box">
-          <iframe
-            id="gameFrame"
-            title="Jendela Game"
-            src="about:blank"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allow="fullscreen; autoplay; gamepad; accelerometer; gyroscope; clipboard-write; web-share"
-          ></iframe>
-        </div>
-
-        <div id="extCtrlBar" class="ext-ctrl-bar hidden"></div>
-      </div>
-
-      <div class="modal-ctrl">
-        <span>Tips: tekan <strong>Esc</strong> untuk keluar, <strong>🛡 Aman</strong> untuk isolasi redirect, atau <strong>◳ Mini</strong> sambil jelajah katalog.</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Upgraded Mabar Lobby Modal -->
-  <div id="mabarModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mabarTitle">
-    <div id="mabarBackdrop" class="modal-backdrop"></div>
-    <div class="modal-shell mabar-shell">
-      <div class="modal-bar">
-        <div class="modal-info">
-          <h3 id="mabarTitle">Lobi Mabar Online</h3>
-          <span class="modal-meta" id="mabarStatus">SIAP</span>
-        </div>
-        <div class="modal-btns">
-          <button type="button" id="btnCloseMabar" class="m-btn">✕ Tutup</button>
-        </div>
-      </div>
-
-      <div class="mabar-body" data-lenis-prevent>
-        <!-- Order 1: Kartu Kode Room selalu di paling atas + sinkron otomatis -->
-        <div class="mabar-code-row kdr-code-card" id="kdrCodeCard">
-          <div class="kdr-code-top">
-            <div class="kdr-code-label-group">
-              <span class="kdr-code-dot" aria-hidden="true"></span>
-              <span id="kdrCodeState">Kode Room</span>
-              <span id="kdrCodeStrength" class="kdr-sec-pill hidden"></span>
-            </div>
-            <strong id="mabarRoomCode" class="kdr-code-value is-empty" title="Ketuk untuk menyalin kode room">------</strong>
-          </div>
-          <div class="kdr-code-tools">
-            <button type="button" id="btnKdrCopyCode" class="kdr-mini-act" disabled>📋 Salin</button>
-            <button type="button" id="btnKdrCopyLink" class="kdr-mini-act" disabled>🔗 Link</button>
-            <button type="button" id="btnKdrStrongCode" class="kdr-mini-act is-accent" title="Buat kode acak aman (CSPRNG 8 karakter)">🎲 Acak Aman</button>
-            <button type="button" id="btnKdrShareRoom" class="kdr-mini-act hidden" disabled>↗ Share</button>
-            <button type="button" id="btnKdrMaskCode" class="kdr-mini-act" title="Sembunyikan/tampilkan kode saat rekam layar" disabled>👁</button>
-          </div>
-        </div>
-
-        <!-- Order 2: Konten dinamis dari app.js / kadra-ultra.js -->
-        <div id="mabarLobbyContent" class="mabar-lobby-content"></div>
-
-        <!-- Order 3: Peringatan jika pilihan game di dropdown berbeda dengan room -->
-        <div id="kdrMabarWarn" class="kdr-mabar-warn hidden" role="status"></div>
-
-        <!-- Order 4: Tombol aksi utama selalu di bagian bawah -->
-        <div class="mabar-actions">
-          <button type="button" id="btnMabarPlayGame" class="kdr-mabar-btn primary">▶ Mulai Game Bersama</button>
-          <button type="button" id="btnMabarJoinRunning" class="kdr-mabar-btn hidden">↗ Gabung Game Berjalan</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Core Scripts (tetap di atas CDN agar katalog tidak tertahan) -->
-  <script src="./app.js?v=20261220d" defer></script>
-  <script src="./kadra-ultra.js?v=20261222c" defer></script>
-
-  <!-- Animation & Visual Stack -->
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/rough-notation@0.5.1/lib/rough-notation.iife.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/build/three.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/vanta@0.5.24/dist/vanta.net.min.js" defer></script>
-
-  <!-- KADRA Security + Mabar Sync & Hardening Layer -->
-  <script id="kdrSecurityAndMabarUpgrade">
+  <script>
     (() => {
       "use strict";
 
-      const SAFE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 karakter (tanpa 0/O/1/I, nol modulo bias)
-      const STRIP_CTRL_BIDI = /[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g;
-      const MANAGED_STATUS_SET = new Set(["SIAP", "ROOM SIAP", "MENUNGGU", "TERHUBUNG", "CEK STATUS"]);
-      const SANDBOX_FLAGS = "allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-modals allow-orientation-lock allow-presentation";
+      /* ====== UBAH BAGIAN INI SAJA ====== */
+      const MAINTENANCE_CONFIG = {
+        description:
+          "KADRA Arcade ditutup sementara untuk perbaikan Lobi Mabar Online, sinkronisasi kode room, dan peningkatan keamanan. Data favorit serta riwayat di browser kamu tetap aman.",
+        progress: 45, // 0 - 100
+        etaLabel: "Segera Kembali", // tampil jika targetTime kosong atau lewat
+        targetTime: "", // opsional ISO WIB, contoh: "2026-12-26T20:00:00+07:00"
+        contactUrl: "", // opsional link WA/IG/Discord/GitHub
+        contactLabel: "Info Update ↗",
+        buildTag: "BUILD // SEC-UPGRADE",
+        tasks: [
+          { name: "UI & Kartu Kode Room", status: "done", label: "SELESAI" },
+          { name: "Sinkronisasi Lobi Mabar", status: "wip", label: "PROSES" },
+          { name: "Audit Keamanan & Script", status: "wip", label: "PROSES" },
+          { name: "Pengujian HP & Desktop", status: "wait", label: "ANTRE" }
+        ]
+      };
+      /* ================================== */
 
-      let activeRoomCode = "";
-      let isMasked = false;
-      let isSyncing = false;
-      let sandboxEnabled = false;
-      let syncTimer = null;
-      let toastTimer = 0;
+      const descEl = document.getElementById("maintDesc");
+      const pctEl = document.getElementById("progressPct");
+      const barEl = document.getElementById("progressBar");
+      const fillEl = document.getElementById("progressFill");
+      const taskList = document.getElementById("taskList");
+      const etaEl = document.getElementById("etaValue");
+      const clockEl = document.getElementById("clockWib");
+      const lastEl = document.getElementById("lastChecked");
+      const buildEl = document.getElementById("buildTag");
+      const btnContact = document.getElementById("btnContact");
+      const btnReload = document.getElementById("btnReload");
 
-      /* ================= TOAST ================= */
-      function showToast(msg, kind = "") {
-        const host = document.getElementById("kdrToastHost");
-        if (!host) return;
-        const el = document.createElement("div");
-        el.className = `kdr-toast${kind ? ` is-${kind}` : ""}`;
-        el.textContent = String(msg || "");
-        host.appendChild(el);
-        while (host.children.length > 3) host.firstElementChild.remove();
-        toastTimer = setTimeout(() => {
-          el.style.opacity = "0";
-          el.style.transition = "opacity 0.2s ease";
-          setTimeout(() => el.remove(), 220);
-        }, 2800);
-        void toastTimer;
-      }
+      const safePct = Math.max(0, Math.min(100, Number(MAINTENANCE_CONFIG.progress) || 0));
+      if (descEl) descEl.textContent = MAINTENANCE_CONFIG.description;
+      if (buildEl) buildEl.textContent = MAINTENANCE_CONFIG.buildTag;
+      if (pctEl) pctEl.textContent = `${safePct}%`;
+      if (barEl) barEl.setAttribute("aria-valuenow", String(safePct));
+      requestAnimationFrame(() => { if (fillEl) fillEl.style.width = `${safePct}%`; });
 
-      /* ================= SANITASI & VALIDASI ================= */
-      function sanitizeText(raw, maxLen = 40) {
-        return String(raw || "")
-          .replace(STRIP_CTRL_BIDI, "")
-          .replace(/[<>"'`]/g, "")
-          .trim()
-          .slice(0, maxLen);
-      }
-
-      function sanitizeRoomCode(raw) {
-        const clean = String(raw || "")
-          .replace(STRIP_CTRL_BIDI, "")
-          .toUpperCase()
-          .replace(/[^A-Z0-9_-]/g, "")
-          .slice(0, 20);
-        return /^[A-Z0-9][A-Z0-9_-]{2,19}$/.test(clean) ? clean : "";
-      }
-
-      function isSafeUrl(raw, { allowBlob = false, allowAboutBlank = false } = {}) {
-        const s = String(raw || "").trim();
-        if (!s || s === "#") return true;
-        if (STRIP_CTRL_BIDI.test(s)) return false;
-        const low = s.toLowerCase();
-        if (low.startsWith("javascript:") || low.startsWith("vbscript:") || low.startsWith("data:")) return false;
-        if (allowAboutBlank && low === "about:blank") return true;
-        if (allowBlob && low.startsWith("blob:")) return true;
-        if (s.startsWith("./") || s.startsWith("../") || s.startsWith("/") || s.startsWith("?")) return true;
+      // Validasi link kontak opsional (hanya https/http)
+      if (btnContact && MAINTENANCE_CONFIG.contactUrl) {
         try {
-          const parsed = new URL(s, window.location.href);
-          return parsed.protocol === "https:" || parsed.protocol === "http:";
-        } catch {
-          return false;
-        }
-      }
-
-      function generateStrongCode() {
-        const bytes = new Uint8Array(8);
-        if (window.crypto && typeof window.crypto.getRandomValues === "function") {
-          window.crypto.getRandomValues(bytes);
-        } else {
-          for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-        }
-        let body = "";
-        for (let i = 0; i < 8; i++) body += SAFE_ALPHABET[bytes[i] & 31];
-        return `KDR-${body.slice(0, 4)}-${body.slice(4, 8)}`;
-      }
-
-      function evaluateCodeStrength(code) {
-        if (!code) return { label: "", cls: "" };
-        const body = code.replace(/^KDR[-_]?/i, "").replace(/[-_]/g, "");
-        const unique = new Set(body.split("")).size;
-        if (body.length >= 8 && unique >= 5) return { label: "AMAN", cls: "is-strong" };
-        if (body.length >= 6 && unique >= 4) return { label: "SEDANG", cls: "is-med" };
-        return { label: "LEMAH", cls: "is-weak" };
-      }
-
-      async function copyTextSafe(text) {
-        if (!text) return false;
-        if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-          try {
-            await navigator.clipboard.writeText(text);
-            return true;
-          } catch {}
-        }
-        try {
-          const ta = document.createElement("textarea");
-          ta.value = text;
-          ta.setAttribute("readonly", "");
-          ta.style.cssText = "position:fixed;left:-9999px;top:-9999px;opacity:0;";
-          document.body.appendChild(ta);
-          ta.select();
-          const ok = document.execCommand("copy");
-          ta.remove();
-          return ok;
-        } catch {
-          return false;
-        }
-      }
-
-      function buildInviteUrl(code) {
-        const clean = sanitizeRoomCode(code);
-        const url = new URL(window.location.href);
-        url.searchParams.delete("kode");
-        url.searchParams.delete("code");
-        url.searchParams.delete("mabar");
-        if (clean) url.searchParams.set("room", clean);
-        return url.toString();
-      }
-
-      function setNativeInputValue(input, val) {
-        const proto = window.HTMLInputElement && window.HTMLInputElement.prototype;
-        const setter = proto && Object.getOwnPropertyDescriptor(proto, "value")?.set;
-        if (setter) setter.call(input, val);
-        else input.value = val;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-
-      /* ================= DETEKSI ELEMEN LOBI DINAMIS ================= */
-      function getFieldHint(el) {
-        const parts = [
-          el.id,
-          el.name,
-          el.placeholder,
-          el.getAttribute("aria-label")
-        ];
-        if (el.id) {
-          const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-          if (lbl) parts.push(lbl.textContent);
-        }
-        if (el.parentElement) {
-          const prev = el.previousElementSibling;
-          if (prev && prev.tagName === "LABEL") parts.push(prev.textContent);
-          else if (el.parentElement.tagName === "LABEL") parts.push(el.parentElement.textContent);
-          else {
-            const pLbl = el.parentElement.querySelector("label");
-            if (pLbl) parts.push(pLbl.textContent);
-          }
-        }
-        return parts.filter(Boolean).join(" ").toLowerCase();
-      }
-
-      function findMabarInputs() {
-        const body = document.querySelector("#mabarModal .mabar-body");
-        if (!body) return { roomInput: null, nickInput: null, gameSelect: null };
-        const inputs = Array.from(body.querySelectorAll('input[type="text"], input:not([type]), input[type="search"]'));
-        let roomInput = null;
-        let nickInput = null;
-
-        inputs.forEach((inp) => {
-          const hint = getFieldHint(inp);
-          if (!roomInput && /kode|room|code/.test(hint) && !/nick|nama|player|pemain/.test(hint)) {
-            roomInput = inp;
-          } else if (!nickInput && /nick|nama|player|pemain/.test(hint) && !/kode|room|code/.test(hint)) {
-            nickInput = inp;
-          }
-        });
-
-        const selects = Array.from(body.querySelectorAll("select"));
-        let gameSelect = selects.find((sel) => /game|pilih|judul/.test(getFieldHint(sel))) || selects[0] || null;
-        return { roomInput, nickInput, gameSelect };
-      }
-
-      function getLobbyStatusText() {
-        const body = document.querySelector("#mabarModal .mabar-body");
-        if (!body) return "";
-        const chunks = [];
-        body.querySelectorAll("#mabarLobbyContent, #mabarLobbyContent ~ *").forEach((el) => {
-          if (el.id === "kdrMabarWarn" || el.classList.contains("mabar-actions")) return;
-          const clone = el.cloneNode(true);
-          clone.querySelectorAll("input, select, option, button, textarea, script, style").forEach((n) => n.remove());
-          const t = (clone.textContent || "").trim();
-          if (t) chunks.push(t);
-        });
-        return chunks.join(" · ");
-      }
-
-      function extractCodeFromUrl() {
-        try {
-          const url = new URL(window.location.href);
-          for (const key of ["room", "kode", "code", "mabar"]) {
-            const c = sanitizeRoomCode(url.searchParams.get(key));
-            if (c) return c;
-          }
-          if (url.hash && /room=/i.test(url.hash)) {
-            const m = url.hash.match(/room=([^&]+)/i);
-            if (m) return sanitizeRoomCode(decodeURIComponent(m[1]));
+          const u = new URL(MAINTENANCE_CONFIG.contactUrl);
+          if (u.protocol === "https:" || u.protocol === "http:") {
+            btnContact.href = u.toString();
+            btnContact.textContent = MAINTENANCE_CONFIG.contactLabel;
+            btnContact.classList.remove("hidden");
           }
         } catch {}
-        return "";
       }
 
-      /* ================= SANITASI INPUT & SINKRONISASI ================= */
-      function hardenInput(inp, type) {
-        if (!inp || inp.dataset.kdrSecBound) return;
-        inp.dataset.kdrSecBound = "1";
-        inp.setAttribute("autocomplete", type === "room" ? "off" : "nickname");
-        inp.setAttribute("spellcheck", "false");
-        inp.setAttribute("maxlength", type === "room" ? "20" : "24");
+      // Render daftar tugas aman tanpa innerHTML
+      if (taskList) {
+        MAINTENANCE_CONFIG.tasks.forEach((t) => {
+          const li = document.createElement("li");
+          li.className = "task-item";
 
-        const cleanNow = () => {
-          const before = inp.value;
-          const after = type === "room" ? sanitizeRoomCode(before) : sanitizeText(before, 24);
-          if (after !== before && type === "nick") inp.value = after;
-          else if (type === "room") {
-            const soft = before.replace(STRIP_CTRL_BIDI, "").toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 20);
-            if (soft !== before) inp.value = soft;
-          }
-        };
+          const title = document.createElement("span");
+          title.textContent = t.name;
 
-        inp.addEventListener("input", () => {
-          if (type === "room") {
-            const soft = inp.value.replace(STRIP_CTRL_BIDI, "").toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 20);
-            if (soft !== inp.value) {
-              const pos = inp.selectionStart;
-              inp.value = soft;
-              if (typeof pos === "number") {
-                try { inp.setSelectionRange(Math.min(pos, soft.length), Math.min(pos, soft.length)); } catch {}
-              }
-            }
-          }
-          scheduleMabarSync();
+          const badge = document.createElement("span");
+          const cls = t.status === "done" ? "done" : t.status === "wip" ? "wip" : "";
+          badge.className = `badge${cls ? ` ${cls}` : ""}`;
+          badge.textContent = t.label;
+
+          li.appendChild(title);
+          li.appendChild(badge);
+          taskList.appendChild(li);
         });
-        inp.addEventListener("change", () => { cleanNow(); scheduleMabarSync(); });
-        inp.addEventListener("blur", () => { cleanNow(); scheduleMabarSync(); });
-        inp.addEventListener("paste", () => setTimeout(() => { cleanNow(); scheduleMabarSync(); }, 0));
       }
 
-      function syncMabarUI() {
-        if (isSyncing) return;
-        const modal = document.getElementById("mabarModal");
-        const codeEl = document.getElementById("mabarRoomCode");
-        const cardEl = document.getElementById("kdrCodeCard");
-        const stateEl = document.getElementById("kdrCodeState");
-        const pillEl = document.getElementById("kdrCodeStrength");
-        const statusEl = document.getElementById("mabarStatus");
-        const warnEl = document.getElementById("kdrMabarWarn");
-        const btnCopy = document.getElementById("btnKdrCopyCode");
-        const btnLink = document.getElementById("btnKdrCopyLink");
-        const btnShare = document.getElementById("btnKdrShareRoom");
-        const btnMask = document.getElementById("btnKdrMaskCode");
-        if (!modal || !codeEl) return;
-
-        isSyncing = true;
+      // Jam WIB & hitung mundur opsional
+      const formatWib = () => {
         try {
-          const { roomInput, nickInput, gameSelect } = findMabarInputs();
-          if (roomInput) hardenInput(roomInput, "room");
-          if (nickInput) hardenInput(nickInput, "nick");
-
-          const lobbyText = getLobbyStatusText();
-
-          // 1. Cari kode room terbaru
-          let foundCode = "";
-          if (roomInput && roomInput.value.trim()) {
-            foundCode = sanitizeRoomCode(roomInput.value);
-          }
-          if (!foundCode && lobbyText) {
-            const mRoom = lobbyText.match(/\bRoom\s+([A-Z0-9][A-Z0-9_-]{2,19})\b/i);
-            const mKdr = lobbyText.match(/\b(KDR-[A-Z0-9_-]{3,16})\b/i);
-            foundCode = sanitizeRoomCode((mRoom && mRoom[1]) || (mKdr && mKdr[1]) || "");
-          }
-          if (!foundCode) {
-            const rawTop = (codeEl.textContent || "").trim();
-            if (rawTop && rawTop !== "------" && !/^[•*]+$/.test(rawTop)) {
-              foundCode = sanitizeRoomCode(rawTop);
-            }
-          }
-          if (!foundCode && !roomInput) {
-            foundCode = extractCodeFromUrl();
-          }
-
-          activeRoomCode = foundCode;
-          codeEl.dataset.realCode = foundCode;
-
-          // 2. Render kartu Kode Room paling atas (textContent saja, anti-XSS)
-          if (foundCode) {
-            const display = isMasked ? "•".repeat(Math.min(12, foundCode.length)) : foundCode;
-            if (codeEl.textContent !== display) codeEl.textContent = display;
-            codeEl.classList.remove("is-empty");
-            cardEl?.classList.add("is-active");
-            if (stateEl && stateEl.textContent !== "Kode Room Aktif") stateEl.textContent = "Kode Room Aktif";
-
-            const str = evaluateCodeStrength(foundCode);
-            if (pillEl) {
-              pillEl.textContent = str.label;
-              pillEl.className = `kdr-sec-pill ${str.cls}`;
-            }
-          } else {
-            if (codeEl.textContent !== "------") codeEl.textContent = "------";
-            codeEl.classList.add("is-empty");
-            cardEl?.classList.remove("is-active");
-            if (stateEl && stateEl.textContent !== "Kode Room") stateEl.textContent = "Kode Room";
-            if (pillEl) {
-              pillEl.textContent = "";
-              pillEl.className = "kdr-sec-pill hidden";
-            }
-          }
-
-          const hasCode = Boolean(foundCode);
-          if (btnCopy) btnCopy.disabled = !hasCode;
-          if (btnLink) btnLink.disabled = !hasCode;
-          if (btnMask) btnMask.disabled = !hasCode;
-          if (btnShare) {
-            const canShare = Boolean(navigator.share);
-            btnShare.classList.toggle("hidden", !canShare);
-            btnShare.disabled = !hasCode;
-          }
-
-          // 3. Sinkronkan status header tanpa menimpa pesan kustom dari app.js
-          if (statusEl) {
-            const cur = (statusEl.textContent || "").trim().toUpperCase();
-            if (!cur || MANAGED_STATUS_SET.has(cur)) {
-              const lt = lobbyText.toLowerCase();
-              let next = hasCode ? "ROOM SIAP" : "SIAP";
-              let mod = "";
-              if (/menunggu|waiting/.test(lt)) { next = "MENUNGGU"; mod = "is-warn"; }
-              else if (/terhubung|connected|aktif|berjalan|bermain|live/.test(lt)) { next = "TERHUBUNG"; mod = "is-ok"; }
-              else if (/penuh|gagal|error|ditolak|putus/.test(lt)) { next = "CEK STATUS"; mod = "is-warn"; }
-              if (statusEl.textContent !== next) statusEl.textContent = next;
-              statusEl.className = `modal-meta${mod ? ` ${mod}` : ""}`;
-            }
-          }
-
-          // 4. Deteksi perbedaan game antara dropdown dan status room (seperti Krunker.io vs Bloxd.io)
-          if (warnEl) {
-            const gm = lobbyText.match(/Game\s*:\s*([^·|\n\r]+)/i);
-            const roomGame = gm ? gm[1].trim() : "";
-            const selectedGame = gameSelect
-              ? ((gameSelect.selectedOptions && gameSelect.selectedOptions[0]?.textContent) || gameSelect.value || "").trim()
-              : "";
-            const norm = (v) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
-            const nRoom = norm(roomGame);
-            const nSel = norm(selectedGame);
-            if (nRoom && nSel && nRoom !== nSel && !nRoom.includes(nSel) && !nSel.includes(nRoom)) {
-              warnEl.textContent = `⚠ Game dipilih (${selectedGame}) berbeda dari status room (${roomGame}). Pastikan klik "Buat Room" / sinkronkan ulang sebelum mulai.`;
-              warnEl.classList.remove("hidden");
-            } else {
-              warnEl.classList.add("hidden");
-            }
-          }
-        } finally {
-          isSyncing = false;
+          return new Intl.DateTimeFormat("id-ID", {
+            timeZone: "Asia/Jakarta",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false
+          }).format(new Date()).replace(/\./g, ":") + " WIB";
+        } catch {
+          return new Date().toLocaleTimeString("id-ID") + " WIB";
         }
-      }
+      };
 
-      function scheduleMabarSync() {
-        clearTimeout(syncTimer);
-        syncTimer = setTimeout(syncMabarUI, 60);
-      }
-
-      function bindMabarTools() {
-        const codeEl = document.getElementById("mabarRoomCode");
-        const btnCopy = document.getElementById("btnKdrCopyCode");
-        const btnLink = document.getElementById("btnKdrCopyLink");
-        const btnStrong = document.getElementById("btnKdrStrongCode");
-        const btnShare = document.getElementById("btnKdrShareRoom");
-        const btnMask = document.getElementById("btnKdrMaskCode");
-        const modal = document.getElementById("mabarModal");
-
-        const doCopyCode = async () => {
-          if (!activeRoomCode) return;
-          const ok = await copyTextSafe(activeRoomCode);
-          showToast(ok ? `Kode room ${activeRoomCode} disalin` : "Gagal menyalin kode", ok ? "ok" : "warn");
-        };
-
-        codeEl?.addEventListener("click", doCopyCode);
-        btnCopy?.addEventListener("click", doCopyCode);
-
-        btnLink?.addEventListener("click", async () => {
-          if (!activeRoomCode) return;
-          const link = buildInviteUrl(activeRoomCode);
-          const ok = await copyTextSafe(link);
-          showToast(ok ? "Link invite mabar disalin" : "Gagal menyalin link", ok ? "ok" : "warn");
-        });
-
-        btnShare?.addEventListener("click", async () => {
-          if (!activeRoomCode || !navigator.share) return;
-          try {
-            await navigator.share({
-              title: "Mabar KADRA Arcade",
-              text: `Gabung room mabar KADRA Arcade! Kode: ${activeRoomCode}`,
-              url: buildInviteUrl(activeRoomCode)
-            });
-          } catch {}
-        });
-
-        btnMask?.addEventListener("click", () => {
-          isMasked = !isMasked;
-          btnMask.textContent = isMasked ? "🙈" : "👁";
-          syncMabarUI();
-        });
-
-        btnStrong?.addEventListener("click", () => {
-          const strong = generateStrongCode();
-          const { roomInput } = findMabarInputs();
-          isMasked = false;
-          if (btnMask) btnMask.textContent = "👁";
-          if (roomInput) {
-            setNativeInputValue(roomInput, strong);
-            activeRoomCode = strong;
-            syncMabarUI();
-            showToast(`Kode aman ${strong} dibuat — klik Buat Room untuk menerapkan`, "ok");
-          } else {
-            activeRoomCode = strong;
-            syncMabarUI();
-            copyTextSafe(strong);
-            showToast(`Kode aman ${strong} dibuat & disalin`, "ok");
-          }
-        });
-
-        if (modal) {
-          new MutationObserver(() => scheduleMabarSync()).observe(modal, {
-            childList: true,
-            subtree: true,
-            characterData: true,
-            attributes: true,
-            attributeFilter: ["class", "value"]
-          });
-          modal.addEventListener("change", scheduleMabarSync, true);
-          modal.addEventListener("click", () => setTimeout(scheduleMabarSync, 140), true);
-        }
-
-        syncMabarUI();
-      }
-
-      /* ================= SECURITY GUARDS (IFRAME, LINKS, PROTOCOL, FRAME) ================= */
-      function bindSecurityGuards() {
-        // 1. Peringatan jika dijalankan lewat file://
-        if (window.location.protocol === "file:") {
-          document.getElementById("protocolWarn")?.classList.remove("hidden");
-        }
-
-        // 2. Anti-clickjacking notice (non-destruktif agar editor preview tidak ikut blank)
-        try {
-          if (window.top !== window.self) {
-            const warn = document.getElementById("kdrFrameWarn");
-            const breakout = document.getElementById("kdrFrameBreakout");
-            if (breakout) breakout.href = window.location.href;
-            warn?.classList.remove("hidden");
-          }
-        } catch {}
-
-        // 3. Toggle Mode Aman (sandbox opsional pada iframe game)
-        const btnSandbox = document.getElementById("btnModalSandbox");
-        const frame = document.getElementById("gameFrame");
-        const tabLink = document.getElementById("btnModalTab");
-
-        btnSandbox?.addEventListener("click", () => {
-          if (!frame) return;
-          sandboxEnabled = !sandboxEnabled;
-          btnSandbox.classList.toggle("is-safe-on", sandboxEnabled);
-          btnSandbox.setAttribute("aria-pressed", String(sandboxEnabled));
-          btnSandbox.textContent = sandboxEnabled ? "🛡 Aman ON" : "🛡 Aman";
-
-          const curSrc = frame.getAttribute("src") || "";
-          if (sandboxEnabled) frame.setAttribute("sandbox", SANDBOX_FLAGS);
-          else frame.removeAttribute("sandbox");
-
-          if (curSrc && curSrc !== "about:blank" && isSafeUrl(curSrc, { allowBlob: true, allowAboutBlank: true })) {
-            frame.setAttribute("src", curSrc);
-          }
-          showToast(
-            sandboxEnabled ? "Mode Aman aktif — isolasi redirect diaktifkan" : "Mode Aman dimatikan — kompatibilitas penuh",
-            sandboxEnabled ? "ok" : ""
-          );
-        });
-
-        // 4. Runtime URL Guard pada #gameFrame[src]
-        if (frame) {
-          new MutationObserver(() => {
-            const src = frame.getAttribute("src") || "";
-            if (!isSafeUrl(src, { allowBlob: true, allowAboutBlank: true })) {
-              frame.setAttribute("src", "about:blank");
-              showToast("URL game tidak aman diblokir", "danger");
-            }
-          }).observe(frame, { attributes: true, attributeFilter: ["src"] });
-        }
-
-        // 5. Runtime URL Guard & rel hardening pada #btnModalTab[href] dan link eksternal
-        if (tabLink) {
-          tabLink.setAttribute("rel", "noopener noreferrer");
-          new MutationObserver(() => {
-            const h = tabLink.getAttribute("href") || "";
-            if (!isSafeUrl(h)) {
-              tabLink.setAttribute("href", "#");
-              showToast("Tautan tab baru mencurigakan diblokir", "danger");
-            }
-          }).observe(tabLink, { attributes: true, attributeFilter: ["href"] });
-        }
-
-        document.addEventListener("click", (e) => {
-          const a = e.target.closest('a[target="_blank"]');
-          if (!a) return;
-          const rel = (a.getAttribute("rel") || "").split(/\s+/).filter(Boolean);
-          if (!rel.includes("noopener")) rel.push("noopener");
-          if (!rel.includes("noreferrer")) rel.push("noreferrer");
-          a.setAttribute("rel", rel.join(" "));
-          if (!isSafeUrl(a.getAttribute("href"))) {
-            e.preventDefault();
-            showToast("Tautan eksternal tidak aman diblokir", "danger");
-          }
-        }, true);
-      }
-
-      function boot() {
-        bindSecurityGuards();
-        bindMabarTools();
-        window.KdrSecurity = {
-          generateStrongCode,
-          sanitizeRoomCode,
-          sanitizeText,
-          isSafeUrl,
-          syncMabarUI,
-          showToast
-        };
-      }
-
-      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
-      else boot();
-    })();
-  </script>
-
-  <!-- KADRA Editorial Motion Engine -->
-  <script id="kdrMotionEngine">
-    (() => {
-      "use strict";
-
-      const isReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const isLite = () => document.body.classList.contains("lite") || isReduced();
-      const isTouchOnly = () => window.matchMedia("(hover: none), (pointer: coarse)").matches;
-
-      let lenis = null;
-      let lenisTickerBound = false;
-      let lenisRafId = null;
-      let gsapCtx = null;
-      let batchTriggers = [];
-      let vantaEffect = null;
-      let hzTween = null;
-      let hzST = null;
-      let hzRefreshTimer = null;
-      let rnInstances = [];
-      let rnObserver = null;
-      let rnRebuildTimer = null;
-      let motionLib = null;
-      let cardRevealTimer = null;
-      let marqueeSpeedBoost = 0;
-      let lastThemeSig = "";
-      let lastLiteState = false;
-      let lastHeroCut = 0;
-      let activeChapter = "00";
-      let heroAnimDone = false;
-      let updateHeaderMetricsFn = null;
-
-      const CARD_SELECTOR = "#spotlightCard, #featuredStrip > *, #gameGrid > *, .kdr-cont-card";
-      const RN_CONFIGS = [
-        { id: "rnHeroWord", opts: (accent) => ({ type: "underline", color: accent, strokeWidth: 3.2, padding: 3, iterations: 2, animationDuration: 760 }) },
-        { id: "rnSubWord", opts: (accent) => ({ type: "highlight", color: hexToRgba(accent, 0.24), padding: 2, iterations: 1, multiline: true, animationDuration: 680 }) },
-        { id: "rnFeatWord", opts: (accent) => ({ type: "circle", color: accent, strokeWidth: 2.2, padding: 8, iterations: 2, animationDuration: 820 }) },
-        { id: "rnCatWord", opts: (accent) => ({ type: "underline", color: accent, strokeWidth: 2.8, padding: 2, iterations: 2, animationDuration: 700 }) },
-        { id: "rnFootWord", opts: (accent) => ({ type: "box", color: accent, strokeWidth: 1.6, padding: 4, iterations: 1, animationDuration: 720 }) }
-      ];
-
-      function readCssVar(name, fallback) {
-        const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-        return val || fallback;
-      }
-      function hexToInt(hex, fallback) {
-        const clean = String(hex || "").trim().replace("#", "");
-        if (/^[0-9a-f]{6}$/i.test(clean)) return parseInt(clean, 16);
-        if (/^[0-9a-f]{3}$/i.test(clean)) return parseInt(clean.split("").map((c) => c + c).join(""), 16);
-        return fallback;
-      }
-      function hexToRgba(color, alpha) {
-        const str = String(color || "").trim();
-        const rgb = str.match(/^rgb\s*\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)$/i);
-        if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
-        const val = hexToInt(str, 0xc8ff2e);
-        return `rgba(${(val >> 16) & 255}, ${(val >> 8) & 255}, ${val & 255}, ${alpha})`;
-      }
-      function supportsWebGL() {
-        try {
-          const c = document.createElement("canvas");
-          return Boolean(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl")));
-        } catch { return false; }
-      }
-
-      function syncHeroZoneHeight(force = false) {
-        const bridge = document.getElementById("kdrSeamBridge");
-        const hero = document.getElementById("hero");
-        const atmo = document.getElementById("kdrHeroAtmosphere");
-        if (!atmo) return;
-        let cut = 760;
-        if (bridge) {
-          const r = bridge.getBoundingClientRect();
-          cut = Math.max(360, Math.ceil(r.top + window.scrollY + r.height * 0.56));
-        } else if (hero) {
-          const r = hero.getBoundingClientRect();
-          cut = Math.max(360, Math.ceil(r.bottom + window.scrollY + 12));
-        }
-        if (!force && Math.abs(cut - lastHeroCut) < 2) return;
-        lastHeroCut = cut;
-        atmo.style.height = `${cut}px`;
-        if (vantaEffect && typeof vantaEffect.resize === "function") {
-          try { vantaEffect.resize(); } catch {}
-        }
-      }
-
-      async function loadMotionLib() {
-        try {
-          const mod = await import("https://cdn.jsdelivr.net/npm/motion/+esm");
-          if (mod && typeof mod.animate === "function") motionLib = mod;
-        } catch { motionLib = null; }
-        window.KdrMotionEngine = Object.assign(window.KdrMotionEngine || {}, { motionLoaded: Boolean(motionLib) });
-      }
-
-      function springPop(el, scaleFrom = 0.94) {
-        if (!el || isLite()) return;
-        if (motionLib && typeof motionLib.animate === "function") {
-          try {
-            motionLib.animate(el, { transform: [`scale(${scaleFrom})`, "scale(1.03)", "scale(1)"] }, { duration: 0.34, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" });
+      const targetMs = MAINTENANCE_CONFIG.targetTime ? Date.parse(MAINTENANCE_CONFIG.targetTime) : NaN;
+      const updateTick = () => {
+        if (clockEl) clockEl.textContent = formatWib();
+        if (!etaEl) return;
+        if (!Number.isNaN(targetMs)) {
+          const diff = targetMs - Date.now();
+          if (diff > 0) {
+            const totalSec = Math.floor(diff / 1000);
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = totalSec % 60;
+            etaEl.textContent = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
             return;
-          } catch {}
-        }
-        try {
-          el.animate([{ transform: `scale(${scaleFrom})` }, { transform: "scale(1.03)" }, { transform: "scale(1)" }], { duration: 320, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" });
-        } catch {}
-      }
-
-      function bindMotionInteractions() {
-        document.addEventListener("click", (e) => {
-          const chip = e.target.closest("#categoryBar button, .cat-chip, .cat-pill, #btnRandom, #btnHeroPlay");
-          if (chip) springPop(chip, 0.92);
-        }, { passive: true });
-      }
-
-      function initVanta() {
-        const el = document.getElementById("vanta-bg");
-        if (!el) return;
-        syncHeroZoneHeight(true);
-        if (isLite() || !window.VANTA || !window.VANTA.NET || !window.THREE || !supportsWebGL()) {
-          destroyVanta();
-          return;
-        }
-        if (vantaEffect) return;
-        const mobile = window.innerWidth <= 820;
-        try {
-          vantaEffect = window.VANTA.NET({
-            el,
-            mouseControls: !mobile,
-            touchControls: false,
-            gyroControls: false,
-            minHeight: 200,
-            minWidth: 200,
-            scale: 1.0,
-            scaleMobile: 1.0,
-            color: hexToInt(readCssVar("--kdr-accent", "#c8ff2e"), 0xc8ff2e),
-            backgroundColor: hexToInt(readCssVar("--kdr-base", "#05070a"), 0x05070a),
-            points: mobile ? 6.0 : 9.0,
-            maxDistance: mobile ? 19.0 : 21.0,
-            spacing: mobile ? 22.0 : 18.0,
-            showDots: true
-          });
-          syncHeroZoneHeight(true);
-        } catch { vantaEffect = null; }
-      }
-      function destroyVanta() {
-        if (!vantaEffect) return;
-        try { vantaEffect.destroy(); } catch {}
-        vantaEffect = null;
-      }
-      function syncVantaTheme() {
-        if (!vantaEffect || typeof vantaEffect.setOptions !== "function") return;
-        try {
-          vantaEffect.setOptions({
-            color: hexToInt(readCssVar("--kdr-accent", "#c8ff2e"), 0xc8ff2e),
-            backgroundColor: hexToInt(readCssVar("--kdr-base", "#05070a"), 0x05070a)
-          });
-        } catch {}
-      }
-
-      function computeActiveChapter(scrollY) {
-        const feat = document.getElementById("featuredSection");
-        const cat = document.getElementById("katalog");
-        const probe = scrollY + window.innerHeight * 0.35;
-        if (cat && probe >= cat.getBoundingClientRect().top + scrollY) return "02";
-        if (feat && probe >= feat.getBoundingClientRect().top + scrollY) return "01";
-        return "00";
-      }
-
-      function syncLenisModalLock() {
-        const pm = document.getElementById("playModal");
-        const mm = document.getElementById("mabarModal");
-        const cm = document.getElementById("kdrCmdModal");
-        const pr = document.getElementById("kdrProfileModal");
-        const isMini = Boolean(pm && !pm.classList.contains("hidden") && pm.classList.contains("kdr-mini"));
-        const locked =
-          Boolean(pm && !pm.classList.contains("hidden") && !pm.classList.contains("kdr-mini")) ||
-          Boolean(mm && !mm.classList.contains("hidden")) ||
-          Boolean(cm && !cm.classList.contains("hidden")) ||
-          Boolean(pr && !pr.classList.contains("hidden"));
-
-        document.body.classList.toggle("kdr-modal-open", locked);
-        document.body.classList.toggle("kdr-mini-active", isMini);
-        if (!lenis) return;
-        if (locked) lenis.stop();
-        else lenis.start();
-      }
-
-      function initLenis() {
-        if (!window.Lenis || isLite() || lenis) return;
-        const marquee = document.getElementById("kdrMarqueeTrack");
-        try {
-          lenis = new window.Lenis({
-            duration: 1.08,
-            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-            smoothWheel: true,
-            syncTouch: false,
-            wheelMultiplier: 0.96
-          });
-          window.__kdrLenis = lenis;
-          lenis.on("scroll", (e) => {
-            if (updateHeaderMetricsFn) updateHeaderMetricsFn(e.scroll, e.limit);
-            if (window.ScrollTrigger) window.ScrollTrigger.update();
-            marqueeSpeedBoost = Math.max(-28, Math.min(28, (e.velocity || 0) * 0.9));
-            if (marquee && marquee.parentElement && !isLite()) {
-              marquee.parentElement.style.transform = `rotate(${(-0.55 + marqueeSpeedBoost * 0.022).toFixed(2)}deg)`;
-              clearTimeout(marquee.__kdrTiltTimer);
-              marquee.__kdrTiltTimer = setTimeout(() => {
-                if (marquee && marquee.parentElement && !isLite()) marquee.parentElement.style.transform = "rotate(-0.55deg)";
-              }, 140);
-            }
-          });
-          if (window.gsap) {
-            if (!lenisTickerBound) {
-              lenisTickerBound = true;
-              window.gsap.ticker.add((time) => { if (lenis) lenis.raf(time * 1000); });
-            }
-            window.gsap.ticker.lagSmoothing(0);
-          } else if (!lenisRafId) {
-            const raf = (t) => {
-              if (!lenis) { lenisRafId = null; return; }
-              lenis.raf(t);
-              lenisRafId = requestAnimationFrame(raf);
-            };
-            lenisRafId = requestAnimationFrame(raf);
-          }
-          syncLenisModalLock();
-        } catch {
-          lenis = null;
-          window.__kdrLenis = null;
-        }
-      }
-
-      function destroyLenis() {
-        if (lenisRafId) { cancelAnimationFrame(lenisRafId); lenisRafId = null; }
-        if (lenis) { try { lenis.destroy(); } catch {} lenis = null; window.__kdrLenis = null; }
-        if (window.gsap && window.gsap.ticker) { try { window.gsap.ticker.lagSmoothing(500, 33); } catch {} }
-        const marquee = document.getElementById("kdrMarqueeTrack");
-        if (marquee) { clearTimeout(marquee.__kdrTiltTimer); if (marquee.parentElement) marquee.parentElement.style.transform = ""; }
-      }
-
-      function initHeaderUI() {
-        const header = document.getElementById("topbar");
-        const progBar = document.getElementById("scrollProgress");
-        const pctEl = document.getElementById("kdrScrollPct");
-        const backTop = document.getElementById("kdrBackTop");
-        const railBtns = Array.from(document.querySelectorAll("#kdrChapterRail button"));
-
-        updateHeaderMetricsFn = (scrollY, limit) => {
-          const safeLimit = Math.max(1, limit || (document.documentElement.scrollHeight - window.innerHeight));
-          const p = Math.min(1, Math.max(0, scrollY / safeLimit));
-          if (header) header.classList.toggle("is-scrolled", scrollY > 36);
-          if (progBar) progBar.style.transform = `scaleX(${p.toFixed(4)})`;
-          if (backTop) backTop.classList.toggle("is-visible", scrollY > 460);
-
-          const ch = computeActiveChapter(scrollY);
-          if (ch !== activeChapter) {
-            activeChapter = ch;
-            railBtns.forEach((b) => {
-              const target = b.dataset.jump;
-              b.classList.toggle("active",
-                (ch === "00" && target === "#hero") ||
-                (ch === "01" && target === "#featuredSection") ||
-                (ch === "02" && target === "#katalog")
-              );
-            });
-          }
-          if (pctEl) pctEl.textContent = `${activeChapter} // ${String(Math.round(p * 100)).padStart(2, "0")}%`;
-        };
-
-        const smoothJump = (sel) => {
-          const target = document.querySelector(sel);
-          if (!target) return;
-          if (lenis) lenis.scrollTo(target, { offset: sel === "#hero" ? 0 : -78, duration: 1.0 });
-          else target.scrollIntoView({ behavior: isLite() ? "auto" : "smooth", block: "start" });
-        };
-
-        window.addEventListener("scroll", () => {
-          if (!lenis && updateHeaderMetricsFn) updateHeaderMetricsFn(window.scrollY);
-        }, { passive: true });
-        updateHeaderMetricsFn(window.scrollY);
-
-        const modalTab = document.getElementById("btnModalTab");
-        modalTab?.addEventListener("click", (e) => {
-          const h = modalTab.getAttribute("href");
-          if (!h || h === "#" || h === "about:blank") e.preventDefault();
-        });
-
-        document.querySelectorAll('a[href^="#"]').forEach((a) => {
-          a.addEventListener("click", (e) => {
-            const href = a.getAttribute("href");
-            if (!href || href === "#" || !document.querySelector(href)) return;
-            e.preventDefault();
-            smoothJump(href);
-          });
-        });
-
-        railBtns.forEach((b) => b.addEventListener("click", () => smoothJump(b.dataset.jump)));
-        backTop?.addEventListener("click", () => {
-          if (lenis) lenis.scrollTo(0, { duration: 0.9 });
-          else window.scrollTo({ top: 0, behavior: isLite() ? "auto" : "smooth" });
-        });
-
-        const modalObserver = new MutationObserver(syncLenisModalLock);
-        ["playModal", "mabarModal"].forEach((id) => {
-          const el = document.getElementById(id);
-          if (el) modalObserver.observe(el, { attributes: true, attributeFilter: ["class"] });
-        });
-        new MutationObserver(() => {
-          ["kdrCmdModal", "kdrProfileModal"].forEach((id) => {
-            const el = document.getElementById(id);
-            if (el && !el.dataset.lenisObserved) {
-              el.dataset.lenisObserved = "1";
-              modalObserver.observe(el, { attributes: true, attributeFilter: ["class"] });
-            }
-          });
-          syncLenisModalLock();
-        }).observe(document.body, { childList: true });
-        syncLenisModalLock();
-      }
-
-      function scrambleText(el) {
-        if (!el || el.dataset.scrambled || isLite()) return;
-        el.dataset.scrambled = "1";
-        const finalTxt = el.textContent;
-        const glyphs = "01//X#_-+=";
-        let frame = 0;
-        const total = 14;
-        const timer = setInterval(() => {
-          frame++;
-          if (frame >= total || isLite()) { el.textContent = finalTxt; clearInterval(timer); return; }
-          const reveal = Math.floor((frame / total) * finalTxt.length);
-          let out = "";
-          for (let i = 0; i < finalTxt.length; i++) {
-            const ch = finalTxt[i];
-            out += (i < reveal || ch === " " || ch === "/") ? ch : glyphs[(i * 7 + frame * 3) % glyphs.length];
-          }
-          el.textContent = out;
-        }, 24);
-      }
-
-      function revertGsapScrollFX() {
-        if (gsapCtx) { try { gsapCtx.revert(); } catch {} gsapCtx = null; }
-        batchTriggers.forEach((st) => { try { st.kill(); } catch {} });
-        batchTriggers = [];
-        document.querySelectorAll(".reveal-hero, .reveal-block, #gameGrid > *").forEach((el) => {
-          if (window.gsap) window.gsap.set(el, { clearProps: "y,opacity" });
-          else { el.style.opacity = ""; el.style.transform = ""; }
-        });
-        document.querySelectorAll(".section-head, .catalog-head").forEach((el) => el.style.setProperty("--kdr-rule-scale", "1"));
-      }
-
-      function initGsapAnimations(playHeroEntrance = false) {
-        if (!window.gsap || isLite()) { heroAnimDone = true; return; }
-        const gsap = window.gsap;
-        if (window.ScrollTrigger) gsap.registerPlugin(window.ScrollTrigger);
-
-        if (playHeroEntrance) {
-          const heroEls = document.querySelectorAll(".reveal-hero");
-          if (heroEls.length) {
-            gsap.fromTo(heroEls, { y: 26, opacity: 0 }, {
-              y: 0, opacity: 1, duration: 0.78, stagger: 0.08, ease: "power3.out", clearProps: "transform,opacity",
-              onComplete: () => { heroAnimDone = true; syncHeroZoneHeight(true); scheduleRoughRebuild(); }
-            });
-          } else heroAnimDone = true;
-        } else heroAnimDone = true;
-
-        if (!window.ScrollTrigger) return;
-        if (gsapCtx) { try { gsapCtx.revert(); } catch {} }
-        gsapCtx = gsap.context(() => {
-          document.querySelectorAll("[data-parallax]").forEach((el) => {
-            const speed = parseFloat(el.dataset.parallax || "0");
-            if (!speed) return;
-            gsap.to(el, {
-              y: () => speed * window.innerHeight,
-              ease: "none",
-              scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: 0.65, invalidateOnRefresh: true }
-            });
-          });
-          document.querySelectorAll("[data-parallax-x]").forEach((el) => {
-            const shift = parseFloat(el.dataset.parallaxX || "0");
-            if (!shift) return;
-            gsap.to(el, { x: shift, ease: "none", scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: 0.6 } });
-          });
-          document.querySelectorAll("[data-ed-x]").forEach((el) => {
-            const shift = parseFloat(el.dataset.edX || "0");
-            if (!shift) return;
-            gsap.to(el, { x: shift, ease: "none", scrollTrigger: { trigger: "#kdrLowerEditorial", start: "top bottom", end: "bottom top", scrub: 0.85 } });
-          });
-          const spotInner = document.querySelector("[data-spot-parallax]");
-          if (spotInner) {
-            gsap.fromTo(spotInner, { yPercent: -4, scale: 1.04 }, {
-              yPercent: 6, scale: 1.1, ease: "none", scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: 0.7 }
-            });
-          }
-          document.querySelectorAll(".reveal-block").forEach((el) => {
-            if (el.dataset.kdrBlockDone) return;
-            const hasRule = el.classList.contains("section-head") || el.classList.contains("catalog-head");
-            if (hasRule) el.style.setProperty("--kdr-rule-scale", "0");
-            gsap.fromTo(el, { y: 24, opacity: 0.15 }, {
-              y: 0, opacity: 1, duration: 0.68, ease: "power3.out", clearProps: "transform,opacity",
-              onStart: () => {
-                el.dataset.kdrBlockDone = "1";
-                el.querySelectorAll("[data-scramble]").forEach(scrambleText);
-                if (hasRule) gsap.to(el, { "--kdr-rule-scale": 1, duration: 0.8, ease: "power3.out" });
-              },
-              scrollTrigger: { trigger: el, start: "top 92%", once: true }
-            });
-          });
-        });
-
-        refreshCardBatchReveal();
-        window.ScrollTrigger.refresh();
-      }
-
-      function refreshCardBatchReveal() {
-        if (!window.gsap || !window.ScrollTrigger || isLite()) return;
-        const targets = Array.from(document.querySelectorAll("#gameGrid > *")).filter((el) => !el.dataset.kdrRevealed);
-        if (!targets.length) return;
-        targets.forEach((el) => { el.dataset.kdrRevealed = "1"; });
-        window.gsap.set(targets, { y: 22, opacity: 0.08 });
-        const created = window.ScrollTrigger.batch(targets, {
-          start: "top 94%",
-          once: true,
-          onEnter: (batch) => window.gsap.to(batch, { y: 0, opacity: 1, duration: 0.56, stagger: 0.045, ease: "power3.out", clearProps: "opacity" })
-        });
-        if (Array.isArray(created)) batchTriggers.push(...created);
-        setTimeout(() => {
-          if (isLite()) return;
-          targets.forEach((el) => {
-            const r = el.getBoundingClientRect();
-            if (r.top < window.innerHeight * 1.1 && parseFloat(getComputedStyle(el).opacity) < 0.5) {
-              window.gsap.to(el, { y: 0, opacity: 1, duration: 0.4, clearProps: "opacity" });
-            }
-          });
-        }, 700);
-      }
-
-      function teardownHorizontalScroll() {
-        if (hzST) { hzST.kill(); hzST = null; }
-        if (hzTween) { hzTween.kill(); hzTween = null; }
-        const strip = document.getElementById("featuredStrip");
-        const vp = document.getElementById("featuredViewport");
-        if (strip) {
-          strip.style.transform = "";
-          if (window.gsap) window.gsap.set(strip, { clearProps: "x,transform" });
-        }
-        vp?.classList.remove("is-pinned");
-      }
-
-      function setupHorizontalScroll() {
-        const sec = document.getElementById("featuredSection");
-        const vp = document.getElementById("featuredViewport");
-        const strip = document.getElementById("featuredStrip");
-        const fill = document.getElementById("hzBarFill");
-        const pct = document.getElementById("hzPct");
-        const hint = document.getElementById("hzHint");
-        if (!sec || !vp || !strip) return;
-
-        teardownHorizontalScroll();
-        const count = strip.children.length;
-        const maxScroll = Math.max(0, strip.scrollWidth - vp.clientWidth);
-        const setProgress = (p) => {
-          const clamped = Math.min(1, Math.max(0, p));
-          if (fill) fill.style.transform = `scaleX(${(0.12 + clamped * 0.88).toFixed(3)})`;
-          if (pct && count > 0) {
-            const active = Math.min(count, Math.max(1, Math.round(clamped * (count - 1)) + 1));
-            pct.textContent = `${String(active).padStart(2, "0")}/${String(count).padStart(2, "0")}`;
-          }
-        };
-        setProgress(0);
-
-        const canPinDesktop = Boolean(window.gsap && window.ScrollTrigger && !isLite() && !isTouchOnly() && window.innerWidth >= 960 && maxScroll > 28 && count >= 2);
-        if (canPinDesktop) {
-          vp.scrollLeft = 0;
-          vp.classList.add("is-pinned");
-          if (hint) hint.textContent = "SCROLL DOWN →";
-          hzTween = window.gsap.to(strip, {
-            x: () => -Math.max(0, strip.scrollWidth - vp.clientWidth),
-            ease: "none",
-            scrollTrigger: {
-              id: "kdrHorizontalFeatured",
-              trigger: sec,
-              start: "top 86px",
-              end: () => `+=${Math.max(240, strip.scrollWidth - vp.clientWidth)}`,
-              pin: true,
-              pinSpacing: true,
-              scrub: 0.65,
-              invalidateOnRefresh: true,
-              anticipatePin: 1,
-              onUpdate: (self) => setProgress(self.progress)
-            }
-          });
-          hzST = hzTween.scrollTrigger;
-        } else {
-          if (hint) hint.textContent = "SWIPE →";
-          if (!vp.dataset.scrollBound) {
-            vp.dataset.scrollBound = "1";
-            vp.addEventListener("scroll", () => {
-              const ms = Math.max(1, vp.scrollWidth - vp.clientWidth);
-              setProgress(vp.scrollLeft / ms);
-            }, { passive: true });
-            vp.addEventListener("dragstart", (e) => e.preventDefault());
-            let down = false, startX = 0, startSL = 0, moved = 0;
-            const endDrag = () => { if (!down) return; down = false; vp.classList.remove("is-dragging"); };
-            vp.addEventListener("pointerdown", (e) => {
-              if (e.pointerType === "touch" || vp.classList.contains("is-pinned")) return;
-              down = true; moved = 0; startX = e.clientX; startSL = vp.scrollLeft;
-              vp.classList.add("is-dragging");
-            });
-            window.addEventListener("pointermove", (e) => {
-              if (!down) return;
-              const dx = e.clientX - startX;
-              moved = Math.max(moved, Math.abs(dx));
-              vp.scrollLeft = startSL - dx;
-            });
-            window.addEventListener("pointerup", endDrag);
-            window.addEventListener("pointercancel", endDrag);
-            vp.addEventListener("click", (e) => {
-              if (moved > 8) { e.preventDefault(); e.stopPropagation(); moved = 0; }
-            }, true);
           }
         }
-      }
+        etaEl.textContent = MAINTENANCE_CONFIG.etaLabel;
+      };
 
-      function scheduleHorizontalRefresh() {
-        clearTimeout(hzRefreshTimer);
-        hzRefreshTimer = setTimeout(() => {
-          setupHorizontalScroll();
-          if (window.ScrollTrigger && !isLite()) window.ScrollTrigger.refresh();
-        }, 220);
-      }
+      if (lastEl) lastEl.textContent = `Dicek pukul ${formatWib()}`;
+      updateTick();
+      setInterval(updateTick, 1000);
 
-      function bindMagneticButtons() {
-        if (isTouchOnly()) return;
-        document.querySelectorAll(".magnetic").forEach((btn) => {
-          if (btn.dataset.magBound) return;
-          btn.dataset.magBound = "1";
-          const inner = btn.querySelector(".mag-inner");
-          const qx = window.gsap ? window.gsap.quickTo(btn, "x", { duration: 0.35, ease: "power3.out" }) : null;
-          const qy = window.gsap ? window.gsap.quickTo(btn, "y", { duration: 0.35, ease: "power3.out" }) : null;
-          const ix = inner && window.gsap ? window.gsap.quickTo(inner, "x", { duration: 0.32, ease: "power3.out" }) : null;
-          const iy = inner && window.gsap ? window.gsap.quickTo(inner, "y", { duration: 0.32, ease: "power3.out" }) : null;
-
-          btn.addEventListener("pointermove", (e) => {
-            if (isLite()) return;
-            const r = btn.getBoundingClientRect();
-            const dx = (e.clientX - (r.left + r.width / 2)) * 0.28;
-            const dy = (e.clientY - (r.top + r.height / 2)) * 0.28;
-            if (qx && qy) { qx(dx); qy(dy); }
-            else btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-            if (ix && iy) { ix(dx * 0.38); iy(dy * 0.38); }
-          });
-          btn.addEventListener("pointerleave", () => {
-            if (window.gsap) {
-              window.gsap.to(btn, { x: 0, y: 0, duration: 0.55, ease: "elastic.out(1, 0.42)" });
-              if (inner) window.gsap.to(inner, { x: 0, y: 0, duration: 0.5, ease: "elastic.out(1, 0.48)" });
-            } else btn.style.transform = "";
-          });
-        });
-      }
-
-      function initCursorReticle() {
-        const cur = document.getElementById("kdrCursor");
-        if (!cur || isTouchOnly()) return;
-        const qx = window.gsap ? window.gsap.quickTo(cur, "x", { duration: 0.16, ease: "power2.out" }) : null;
-        const qy = window.gsap ? window.gsap.quickTo(cur, "y", { duration: 0.16, ease: "power2.out" }) : null;
-
-        window.addEventListener("pointermove", (e) => {
-          if (e.pointerType === "touch" || isLite()) { cur.classList.remove("is-on"); return; }
-          cur.classList.add("is-on");
-          if (qx && qy) { qx(e.clientX); qy(e.clientY); }
-          else cur.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
-          const isCard = Boolean(e.target.closest(CARD_SELECTOR));
-          const isBtn = Boolean(!isCard && e.target.closest("a, button, [role='button']"));
-          cur.classList.toggle("is-play", isCard);
-          cur.classList.toggle("is-link", isBtn);
-        }, { passive: true });
-        document.addEventListener("pointerleave", () => cur.classList.remove("is-on"));
-      }
-
-      function enhanceInteractiveCard(card) {
-        if (!card || card.dataset.kdrTiltBound) return;
-        card.dataset.kdrTiltBound = "1";
-        if (!card.classList.contains("kdr-fx-card")) card.classList.add("kdr-fx-card");
-
-        const maxTilt = card.id === "spotlightCard" ? 8.5 : 5.5;
-        let rafId = null;
-        let lastEvent = null;
-
-        const update = () => {
-          rafId = null;
-          if (!lastEvent || isLite() || isTouchOnly()) return;
-          const r = card.getBoundingClientRect();
-          if (!r.width || !r.height) return;
-          const x = lastEvent.clientX - r.left;
-          const y = lastEvent.clientY - r.top;
-          card.style.setProperty("--mx", `${x.toFixed(1)}px`);
-          card.style.setProperty("--my", `${y.toFixed(1)}px`);
-          card.style.setProperty("--spot-op", "1");
-          const rx = (0.5 - y / r.height) * (maxTilt * 2);
-          const ry = (x / r.width - 0.5) * (maxTilt * 2);
-          if (window.gsap) {
-            window.gsap.to(card, { rotationX: rx, rotationY: ry, transformPerspective: 960, transformOrigin: "center center", duration: 0.22, ease: "power2.out", overwrite: "auto" });
-          } else card.style.transform = `perspective(960px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-        };
-
-        card.addEventListener("pointermove", (e) => {
-          if (e.pointerType === "touch" || isLite()) return;
-          lastEvent = e;
-          if (!rafId) rafId = requestAnimationFrame(update);
-        }, { passive: true });
-        card.addEventListener("pointerleave", () => {
-          if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-          lastEvent = null;
-          card.style.setProperty("--spot-op", "0");
-          if (window.gsap) window.gsap.to(card, { rotationX: 0, rotationY: 0, duration: 0.62, ease: "elastic.out(1, 0.55)" });
-          else card.style.transform = "";
-        });
-      }
-
-      function enhanceAllCards() {
-        document.querySelectorAll(CARD_SELECTOR).forEach((el) => {
-          if (el.nodeType === 1 && el.tagName !== "SCRIPT") enhanceInteractiveCard(el);
-        });
-        bindMagneticButtons();
-      }
-
-      function getDocRectSig(el) {
-        const r = el.getBoundingClientRect();
-        return [Math.round(r.left + window.scrollX), Math.round(r.top + window.scrollY), Math.round(r.width), Math.round(r.height)].join(",");
-      }
-      function clearRoughNotation() {
-        if (rnObserver) { rnObserver.disconnect(); rnObserver = null; }
-        rnInstances.forEach(({ ann }) => { try { ann.remove(); } catch {} });
-        rnInstances = [];
-      }
-      function buildRoughNotation(forceRebuild = false) {
-        if (!window.RoughNotation || typeof window.RoughNotation.annotate !== "function" || isLite()) {
-          clearRoughNotation();
-          return;
-        }
-        const accent = readCssVar("--kdr-accent", "#c8ff2e");
-        if (!rnObserver) {
-          rnObserver = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-              if (!entry.isIntersecting) return;
-              const found = rnInstances.find((x) => x.el === entry.target);
-              if (found && !found.shown) { found.shown = true; try { found.ann.show(); } catch {} }
-              rnObserver?.unobserve(entry.target);
-            });
-          }, { threshold: 0.25 });
-        }
-        RN_CONFIGS.forEach(({ id, opts }) => {
-          const el = document.getElementById(id);
-          if (!el) return;
-          const sig = getDocRectSig(el);
-          const idx = rnInstances.findIndex((x) => x.id === id);
-          const existing = idx >= 0 ? rnInstances[idx] : null;
-          if (existing && !forceRebuild && existing.sig === sig && existing.accent === accent) return;
-          const alreadyShown = Boolean(existing && existing.shown);
-          if (existing) {
-            try { rnObserver.unobserve(el); } catch {}
-            try { existing.ann.remove(); } catch {}
-            rnInstances.splice(idx, 1);
-          }
-          const annOpts = opts(accent);
-          if (alreadyShown) annOpts.animate = false;
-          try {
-            const ann = window.RoughNotation.annotate(el, annOpts);
-            rnInstances.push({ id, el, ann, shown: alreadyShown, sig, accent });
-            if (alreadyShown) { try { ann.show(); } catch {} }
-            else rnObserver.observe(el);
-          } catch {}
-        });
-      }
-      function scheduleRoughRebuild(force = false) {
-        clearTimeout(rnRebuildTimer);
-        rnRebuildTimer = setTimeout(() => buildRoughNotation(force), 260);
-      }
-
-      function observeDynamicDOM() {
-        ["featuredStrip", "gameGrid"].forEach((id) => {
-          const el = document.getElementById(id);
-          if (!el) return;
-          new MutationObserver(() => {
-            enhanceAllCards();
-            clearTimeout(cardRevealTimer);
-            cardRevealTimer = setTimeout(() => {
-              refreshCardBatchReveal();
-              if (id === "featuredStrip") scheduleHorizontalRefresh();
-              else if (window.ScrollTrigger && !isLite()) window.ScrollTrigger.refresh();
-              if (heroAnimDone) scheduleRoughRebuild();
-            }, 180);
-          }).observe(el, { childList: true });
-        });
-
-        lastThemeSig = `${readCssVar("--kdr-accent", "#c8ff2e")}|${readCssVar("--kdr-base", "#05070a")}`;
-        new MutationObserver(() => {
-          const sig = `${readCssVar("--kdr-accent", "#c8ff2e")}|${readCssVar("--kdr-base", "#05070a")}`;
-          if (sig === lastThemeSig) return;
-          lastThemeSig = sig;
-          syncVantaTheme();
-          scheduleRoughRebuild(true);
-        }).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
-
-        lastLiteState = isLite();
-        new MutationObserver(() => {
-          const nowLite = isLite();
-          if (nowLite === lastLiteState) return;
-          lastLiteState = nowLite;
-          if (nowLite) {
-            destroyVanta(); destroyLenis(); revertGsapScrollFX(); clearRoughNotation(); setupHorizontalScroll();
-          } else {
-            initLenis(); initGsapAnimations(false); initVanta(); scheduleHorizontalRefresh(); scheduleRoughRebuild();
-          }
-        }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
-
-        const lower = document.getElementById("kdrLowerEditorial");
-        if (lower) {
-          let contTimer = null;
-          const attachContObserver = (cont) => {
-            if (!cont || cont.dataset.kdrContObserved) return;
-            cont.dataset.kdrContObserved = "1";
-            new MutationObserver((mutations) => {
-              const relevant = mutations.some((m) => m.type === "childList" || m.target === cont);
-              if (!relevant) return;
-              clearTimeout(contTimer);
-              contTimer = setTimeout(() => {
-                enhanceAllCards();
-                if (heroAnimDone) scheduleRoughRebuild();
-                if (window.ScrollTrigger && !isLite()) window.ScrollTrigger.refresh();
-              }, 120);
-            }).observe(cont, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
-            enhanceAllCards();
-            if (heroAnimDone) scheduleRoughRebuild();
-          };
-          attachContObserver(document.getElementById("kdrContinueSection"));
-          new MutationObserver(() => attachContObserver(document.getElementById("kdrContinueSection"))).observe(lower, { childList: true });
-        }
-
-        if ("ResizeObserver" in window) {
-          const ro = new ResizeObserver(() => syncHeroZoneHeight());
-          const hero = document.getElementById("hero");
-          const bridge = document.getElementById("kdrSeamBridge");
-          if (hero) ro.observe(hero);
-          if (bridge) ro.observe(bridge);
-        }
-
-        window.addEventListener("resize", () => {
-          syncHeroZoneHeight();
-          scheduleHorizontalRefresh();
-          if (heroAnimDone) scheduleRoughRebuild();
-        }, { passive: true });
-      }
-
-      function boot() {
-        syncHeroZoneHeight(true);
-        enhanceAllCards();
-        bindMotionInteractions();
-        initCursorReticle();
-        initHeaderUI();
-        initLenis();
-        initGsapAnimations(true);
-        setupHorizontalScroll();
-        observeDynamicDOM();
-        loadMotionLib();
-
-        const startVanta = () => initVanta();
-        if ("requestIdleCallback" in window) requestIdleCallback(startVanta, { timeout: 900 });
-        else setTimeout(startVanta, 160);
-
-        window.addEventListener("load", () => {
-          syncHeroZoneHeight(true);
-          if (window.ScrollTrigger && !isLite()) window.ScrollTrigger.refresh();
-        }, { once: true });
-
-        if (document.fonts && document.fonts.ready) {
-          document.fonts.ready.then(() => {
-            syncHeroZoneHeight(true);
-            if (heroAnimDone) requestAnimationFrame(() => buildRoughNotation());
-          });
-        } else {
-          setTimeout(() => { if (heroAnimDone) buildRoughNotation(); }, 950);
-        }
-        setTimeout(() => { if (!heroAnimDone) { heroAnimDone = true; buildRoughNotation(); } }, 1400);
-
-        window.KdrMotionEngine = Object.assign(window.KdrMotionEngine || {}, {
-          refresh: () => { syncHeroZoneHeight(true); enhanceAllCards(); scheduleHorizontalRefresh(); scheduleRoughRebuild(); },
-          springPop
-        });
-      }
-
-      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
-      else boot();
+      btnReload?.addEventListener("click", () => {
+        window.location.reload();
+      });
     })();
   </script>
 </body>
